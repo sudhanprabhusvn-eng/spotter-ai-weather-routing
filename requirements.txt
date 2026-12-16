@@ -1,0 +1,14 @@
+Django>=5.1,<6.3
+djangorestframework>=3.15
+drf-spectacular>=0.27
+psycopg[binary]>=3.2
+httpx>=0.28
+tenacity>=9.0
+python-dotenv>=1.0
+gunicorn>=23.0
+whitenoise>=6.8
+
+# Testing
+pytest>=8.3
+pytest-django>=4.9
+respx>=0.22
