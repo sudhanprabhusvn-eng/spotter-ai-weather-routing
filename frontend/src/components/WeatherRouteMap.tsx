@@ -22,7 +22,7 @@ interface WeatherRouteMapProps {
   onSelectCheckpoint: (sequenceNumber: number) => void;
 }
 
-const SAFE_ROUTE_COLORS = ["#059669", "#0284c7", "#4f46e5"];
+const SAFE_ROUTE_COLORS = ["#15803d", "#0369a1", "#4338ca"];
 
 function escapeHtml(value: string): string {
   return value
@@ -313,10 +313,10 @@ export function WeatherRouteMap({
       const oPos: L.LatLngExpression = [currentOrigin.latitude, currentOrigin.longitude];
       boundsPoints.push(oPos);
       const originPin = L.circleMarker(oPos, {
-        radius: 8,
+        radius: 7,
         color: "#ffffff",
         weight: 2,
-        fillColor: "#0f766e",
+        fillColor: "#15803d",
         fillOpacity: 1,
       })
         .bindPopup("<strong>Route Origin</strong>")
@@ -331,10 +331,10 @@ export function WeatherRouteMap({
       ];
       boundsPoints.push(dPos);
       const destPin = L.circleMarker(dPos, {
-        radius: 8,
+        radius: 7,
         color: "#ffffff",
         weight: 2,
-        fillColor: "#0f172a",
+        fillColor: "#11161d",
         fillOpacity: 1,
       })
         .bindPopup("<strong>Route Destination</strong>")
@@ -553,10 +553,10 @@ export function WeatherRouteMap({
     <section className="card map-card" aria-label="Interactive weather route and checkpoint map">
       <div className="map-header">
         <div className="flex flex-wrap items-center gap-3">
-          <span className="font-bold text-sm text-slate-900">
+          <span className="map-title">
             Routes, Corridor Weather Heatmap & Checkpoints
           </span>
-          <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 cursor-pointer">
+          <label className="map-toggle">
             <input
               type="checkbox"
               checked={showHeatmap}

@@ -3,6 +3,7 @@ import { formatForecastOffsetLabel, formatIsoTimestamp } from "../utils/weather"
 
 interface ForecastSliderBarProps {
   offsetHours: number;
+  requestedDepartureTime?: string | null;
   effectiveDepartureTime: string | null;
   hasEvaluatedRoutes: boolean;
   isLoading: boolean;
@@ -14,6 +15,7 @@ const SLIDER_TICKS = [0, 12, 24, 36, 48] as const;
 
 export function ForecastSliderBar({
   offsetHours,
+  requestedDepartureTime,
   effectiveDepartureTime,
   hasEvaluatedRoutes,
   isLoading,
@@ -26,19 +28,19 @@ export function ForecastSliderBar({
     <section className="card" aria-label="0 to 48 hour forecast slider">
       <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 font-bold text-sm text-slate-900">
-            <Clock3 size={16} className="text-teal-700" />
+          <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-stone-800">
+            <Clock3 size={15} className="text-emerald-800" />
             Forecast Window Slider (0–48 Hours)
           </span>
           <span
-            className="inline-flex items-center rounded-full border border-teal-200 bg-teal-50 px-2.5 py-0.5 text-xs font-bold text-teal-900"
+            className="mono inline-flex items-center rounded border border-emerald-300 bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-950"
             data-testid="forecast-offset-badge"
           >
             {formatForecastOffsetLabel(safeOffset)}
           </span>
           {isLoading && (
             <span
-              className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-700"
+              className="inline-flex items-center gap-1 rounded bg-stone-100 px-2 py-0.5 text-xs font-medium text-stone-700 border border-stone-200"
               role="status"
             >
               <Loader2 size={12} className="spin" /> Updating forecast...
@@ -46,14 +48,24 @@ export function ForecastSliderBar({
           )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-3">
           {effectiveDepartureTime && (
-            <span className="text-xs text-slate-600">
-              Effective Departure:{" "}
-              <strong className="text-slate-900">
-                {formatIsoTimestamp(effectiveDepartureTime)}
-              </strong>
-            </span>
+            <div className="flex flex-wrap items-center gap-2.5 text-xs text-stone-600">
+              {requestedDepartureTime && safeOffset > 0 && (
+                <span>
+                  Base Departure:{" "}
+                  <strong className="mono text-stone-700">
+                    {formatIsoTimestamp(requestedDepartureTime)}
+                  </strong>
+                </span>
+              )}
+              <span>
+                Forecast Target:{" "}
+                <strong className="mono text-stone-900">
+                  {formatIsoTimestamp(effectiveDepartureTime)}
+                </strong>
+              </span>
+            </div>
           )}
           <button
             type="button"
@@ -61,7 +73,7 @@ export function ForecastSliderBar({
             onClick={onReset}
             disabled={safeOffset === 0 || isLoading}
           >
-            <RotateCcw size={13} /> Reset to 0h
+            <RotateCcw size={12} /> Reset to 0h
           </button>
         </div>
       </div>
@@ -81,28 +93,28 @@ export function ForecastSliderBar({
               onOffsetChange(Math.min(48, Math.max(0, Math.round(parsed))));
             }
           }}
-          className="w-full accent-teal-700 cursor-pointer"
+          className="forecast-range"
         />
 
         <div
-          className="flex items-center justify-between text-xs font-medium text-slate-500 select-none"
+          className="mono flex items-center justify-between text-[11px] font-medium text-stone-500 select-none"
           aria-hidden="true"
         >
           {SLIDER_TICKS.map((tick) => (
             <span
               key={tick}
-              className={safeOffset === tick ? "font-bold text-teal-800" : ""}
+              className={safeOffset === tick ? "font-bold text-emerald-900" : ""}
             >
-              {tick}h
+              +{tick}h
             </span>
           ))}
         </div>
       </div>
 
-      <p className="mt-2 mb-0 text-xs text-slate-500">
+      <p className="mt-1.5 mb-0 text-[11px] text-stone-500">
         {hasEvaluatedRoutes
-          ? "Adjusting the slider shifts departure within the 0–48 hour Open-Meteo horizon and refreshes route risks, ETAs, recommendations, and the corridor heatmap."
-          : "Choose a 0–48 hour departure offset to apply when you evaluate routes, or drag anytime after results load."}
+          ? "Shifts forecast lookup within the 0–48h Open-Meteo horizon while preserving your base departure timezone and route geometry."
+          : "Select a 0–48 hour departure offset before evaluating routes, or scrub dynamically after routes load."}
       </p>
     </section>
   );

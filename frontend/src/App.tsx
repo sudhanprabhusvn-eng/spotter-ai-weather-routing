@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   AlertTriangle,
   CheckCircle2,
-  CloudSun,
   Settings,
   WifiOff,
 } from "lucide-react";
@@ -298,11 +297,23 @@ export function App() {
     <div className="app-shell">
       <header className="topbar">
         <div className="brand">
-          <div className="brand-icon" aria-hidden="true">
-            <CloudSun size={20} />
+          <div className="brand-mark" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+              <path
+                d="M4 17l6-8.5 4.5 5 5.5-6"
+                stroke="currentColor"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+              <circle cx="20" cy="7.5" r="2.2" fill="currentColor" />
+            </svg>
           </div>
-          <div>
-            <h1>Spotter Weather-Aware Truck Routing</h1>
+          <div className="brand-copy">
+            <div className="brand-title-row">
+              <h1>Spotter Weather-Aware Truck Routing</h1>
+              <span className="brand-tag">Dispatch</span>
+            </div>
             <p>
               Open-Meteo checkpoint forecasts · Load-adjusted safety ranking · Alternative corridors
             </p>
@@ -327,11 +338,11 @@ export function App() {
 
           <button
             type="button"
-            className="btn btn-secondary"
+            className="topbar-settings-btn"
             onClick={() => setShowApiSettings((prev) => !prev)}
             aria-expanded={showApiSettings}
           >
-            <Settings size={15} /> API Settings
+            <Settings size={14} /> API Settings
           </button>
         </div>
       </header>
@@ -388,6 +399,7 @@ export function App() {
 
           <ForecastSliderBar
             offsetHours={form.forecastOffsetHours ?? 0}
+            requestedDepartureTime={result?.query.departure_time ?? null}
             effectiveDepartureTime={result?.query.effective_departure_time ?? null}
             hasEvaluatedRoutes={result !== null}
             isLoading={isLoading}
@@ -405,6 +417,19 @@ export function App() {
             onSelectRoute={handleSelectRoute}
             onSelectCheckpoint={setSelectedCheckpointSeq}
           />
+
+          {isLoading && !result && (
+            <section className="card" aria-label="Loading route evaluation">
+              <div className="flex items-center justify-between mb-3">
+                <div className="skeleton-line h-4 w-56" />
+                <div className="skeleton-line h-3.5 w-36" />
+              </div>
+              <div className="grid grid-cols-1 gap-2.5">
+                <div className="skeleton-line h-20 w-full" />
+                <div className="skeleton-line h-20 w-full" />
+              </div>
+            </section>
+          )}
 
           {result && (
             <RouteComparisonPanel

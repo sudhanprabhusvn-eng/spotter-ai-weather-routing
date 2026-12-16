@@ -104,7 +104,6 @@ export function WeatherRouteForm({
               type="datetime-local"
               value={form.departureTimeLocal}
               onChange={(e) => onChange({ departureTimeLocal: e.target.value })}
-              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-teal-700 focus:outline-none"
             />
             {errors.departureTimeLocal && (
               <span className="field-error">{errors.departureTimeLocal}</span>
@@ -124,17 +123,16 @@ export function WeatherRouteForm({
               value={form.loadWeightLbs}
               onChange={(e) => onChange({ loadWeightLbs: e.target.value })}
             />
-            <span className="text-xs text-slate-500">
-              Wind thresholds escalate above 30,000 lb (45–54 mph → No Travel) and 40,000 lb (35–44 mph → Severe).
+            <span className="field-hint">
+              Wind escalates at <span className="mono font-medium">&gt;30,000 lb</span> (45–54 mph → No Travel) and{" "}
+              <span className="mono font-medium">&gt;40,000 lb</span> (35–44 mph → Severe).
             </span>
             {errors.loadWeightLbs && <span className="field-error">{errors.loadWeightLbs}</span>}
           </div>
 
           <div className="field-group">
-            <span className="text-xs font-semibold text-slate-600">
-              Weather Checkpoint Interval
-            </span>
-            <div className="grid grid-cols-3 gap-2" role="group" aria-label="Checkpoint interval">
+            <span className="field-micro-label">Weather Checkpoint Interval</span>
+            <div className="segmented-group" role="group" aria-label="Checkpoint interval">
               {INTERVAL_OPTIONS.map((miles) => {
                 const active = form.checkpointIntervalMiles === miles;
                 return (
@@ -144,11 +142,7 @@ export function WeatherRouteForm({
                     disabled={isLoading}
                     aria-pressed={active}
                     onClick={() => onChange({ checkpointIntervalMiles: miles })}
-                    className={`rounded-lg border px-2.5 py-2 text-xs font-semibold transition-colors cursor-pointer ${
-                      active
-                        ? "border-teal-700 bg-teal-50 text-teal-900"
-                        : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
-                    }`}
+                    className={`segmented-btn ${active ? "is-active" : ""}`}
                   >
                     Every {miles} mi
                   </button>
@@ -167,15 +161,14 @@ export function WeatherRouteForm({
               value={form.profile}
               disabled={isLoading}
               onChange={(e) => onChange({ profile: e.target.value as RoutingProfile })}
-              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-teal-700 focus:outline-none"
             >
               <option value="driving-hgv">Heavy Commercial Truck (driving-hgv)</option>
               <option value="driving-car">Standard Driving (driving-car)</option>
             </select>
           </div>
 
-          <button type="submit" className="btn btn-primary mt-1" disabled={isLoading}>
-            <CloudLightning size={16} />
+          <button type="submit" className="btn btn-primary w-full mt-1" disabled={isLoading}>
+            <CloudLightning size={15} />
             {isLoading ? "Evaluating Routes & Weather..." : "Evaluate Weather Routes"}
           </button>
         </div>

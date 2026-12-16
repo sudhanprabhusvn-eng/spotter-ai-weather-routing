@@ -128,37 +128,37 @@ export function getRiskColors(risk: RiskLabel): {
   switch (risk) {
     case "Low":
       return {
-        badgeClass: "bg-emerald-100 text-emerald-800 border-emerald-200",
-        markerFill: "#16a34a",
+        badgeClass: "bg-emerald-50 text-emerald-800 border-emerald-300",
+        markerFill: "#15803d",
         markerStroke: "#ffffff",
       };
     case "Moderate":
       return {
-        badgeClass: "bg-amber-100 text-amber-900 border-amber-200",
+        badgeClass: "bg-amber-50 text-amber-900 border-amber-300",
         markerFill: "#ca8a04",
         markerStroke: "#ffffff",
       };
     case "High":
       return {
-        badgeClass: "bg-orange-100 text-orange-900 border-orange-300",
-        markerFill: "#ea580c",
+        badgeClass: "bg-orange-50 text-orange-900 border-orange-300",
+        markerFill: "#d97706",
         markerStroke: "#ffffff",
       };
     case "Severe":
       return {
-        badgeClass: "bg-red-100 text-red-800 border-red-300",
+        badgeClass: "bg-red-50 text-red-800 border-red-300",
         markerFill: "#dc2626",
         markerStroke: "#ffffff",
       };
     case "No Travel":
       return {
-        badgeClass: "bg-rose-950 text-white border-rose-900",
+        badgeClass: "bg-rose-950 text-amber-100 border-rose-800",
         markerFill: "#881337",
-        markerStroke: "#fef08a",
+        markerStroke: "#fde047",
       };
     default:
       return {
-        badgeClass: "bg-slate-100 text-slate-700 border-slate-300",
+        badgeClass: "bg-stone-100 text-stone-700 border-stone-300",
         markerFill: "#475569",
         markerStroke: "#ffffff",
       };
