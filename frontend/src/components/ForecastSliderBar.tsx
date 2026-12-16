@@ -28,12 +28,12 @@ export function ForecastSliderBar({
     <section className="card" aria-label="0 to 48 hour forecast slider">
       <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-stone-800">
-            <Clock3 size={15} className="text-emerald-800" />
+          <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-stone-900">
+            <Clock3 size={15} className="text-stone-600" />
             Forecast Window Slider (0–48 Hours)
           </span>
           <span
-            className="mono inline-flex items-center rounded border border-emerald-300 bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-950"
+            className="mono inline-flex items-center rounded border border-stone-300 bg-stone-100 px-2 py-0.5 text-xs font-semibold text-stone-800"
             data-testid="forecast-offset-badge"
           >
             {formatForecastOffsetLabel(safeOffset)}
@@ -103,7 +103,7 @@ export function ForecastSliderBar({
           {SLIDER_TICKS.map((tick) => (
             <span
               key={tick}
-              className={safeOffset === tick ? "font-bold text-emerald-900" : ""}
+              className={safeOffset === tick ? "font-bold text-stone-900" : ""}
             >
               +{tick}h
             </span>

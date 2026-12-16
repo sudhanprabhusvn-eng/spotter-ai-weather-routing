@@ -129,7 +129,7 @@ export function getRiskColors(risk: RiskLabel): {
     case "Low":
       return {
         badgeClass: "bg-emerald-50 text-emerald-800 border-emerald-300",
-        markerFill: "#15803d",
+        markerFill: "#16a34a",
         markerStroke: "#ffffff",
       };
     case "Moderate":
@@ -141,7 +141,7 @@ export function getRiskColors(risk: RiskLabel): {
     case "High":
       return {
         badgeClass: "bg-orange-50 text-orange-900 border-orange-300",
-        markerFill: "#d97706",
+        markerFill: "#ea580c",
         markerStroke: "#ffffff",
       };
     case "Severe":
@@ -153,8 +153,8 @@ export function getRiskColors(risk: RiskLabel): {
     case "No Travel":
       return {
         badgeClass: "bg-rose-950 text-amber-100 border-rose-800",
-        markerFill: "#881337",
-        markerStroke: "#fde047",
+        markerFill: "#7f1d1d",
+        markerStroke: "#fef08a",
       };
     default:
       return {
@@ -220,7 +220,7 @@ function getHeatmapScale(risk: RiskLabel): {
     case "Severe":
       return { outerRadius: 32, innerRadius: 17, color: "#dc2626", defaultScore: 4 };
     case "No Travel":
-      return { outerRadius: 36, innerRadius: 19, color: "#881337", defaultScore: 5 };
+      return { outerRadius: 36, innerRadius: 19, color: "#7f1d1d", defaultScore: 5 };
     default:
       return { outerRadius: 20, innerRadius: 11, color: "#475569", defaultScore: 1 };
   }

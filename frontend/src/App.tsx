@@ -310,10 +310,7 @@ export function App() {
             </svg>
           </div>
           <div className="brand-copy">
-            <div className="brand-title-row">
-              <h1>Spotter Weather-Aware Truck Routing</h1>
-              <span className="brand-tag">Dispatch</span>
-            </div>
+            <h1>Spotter Weather-Aware Truck Routing</h1>
             <p>
               Open-Meteo checkpoint forecasts · Load-adjusted safety ranking · Alternative corridors
             </p>

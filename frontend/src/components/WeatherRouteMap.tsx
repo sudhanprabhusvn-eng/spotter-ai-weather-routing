@@ -35,7 +35,7 @@ function escapeHtml(value: string): string {
 
 function getRouteStrokeColor(route: EvaluatedRouteDto, index: number): string {
   if (!route.is_safe) {
-    return "#be123c";
+    return "#7f1d1d";
   }
   return SAFE_ROUTE_COLORS[index % SAFE_ROUTE_COLORS.length];
 }
@@ -163,8 +163,10 @@ export function WeatherRouteMap({
     }
 
     const map = L.map(el, {
-      center: [39.5, -98.35],
-      zoom: 4,
+      center: [39.0, -96.5],
+      zoom: 4.5,
+      zoomSnap: 0.5,
+      minZoom: 3,
       scrollWheelZoom: true,
     });
 
@@ -261,7 +263,7 @@ export function WeatherRouteMap({
       checkpointGroup.clearLayers();
       heatmapLayersRef.current = [];
       markerBySeqRef.current.clear();
-      map.setView([39.5, -98.35], 4);
+      map.setView([39.0, -96.5], 4.5);
       return;
     }
 
@@ -580,7 +582,7 @@ export function WeatherRouteMap({
             <span className="legend-dot" style={{ background: "#dc2626" }} /> Severe
           </span>
           <span className="legend-item">
-            <span className="legend-dot" style={{ background: "#881337" }} /> No Travel
+            <span className="legend-dot" style={{ background: "#7f1d1d" }} /> No Travel
           </span>
         </div>
       </div>
