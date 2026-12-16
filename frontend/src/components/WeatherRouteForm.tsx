@@ -1,4 +1,4 @@
-import { ArrowUpDown, CalendarClock, CloudLightning, MapPin, Scale, Truck } from "lucide-react";
+import { ArrowRight, ArrowUpDown, CalendarClock, MapPin, Scale, Truck } from "lucide-react";
 import type { CheckpointIntervalMiles, RoutingProfile } from "../types/api";
 import {
   getLocalTimezoneOffsetLabel,
@@ -29,7 +29,8 @@ export function WeatherRouteForm({
 
   return (
     <form
-      className="sidebar"
+      id="spotter-route-planning"
+      className="card flex flex-col justify-between"
       onSubmit={(e) => {
         e.preventDefault();
         if (!isLoading) {
@@ -38,21 +39,23 @@ export function WeatherRouteForm({
       }}
       noValidate
     >
-      <section className="dock-section">
-        <h2 className="dock-title">
-          <span className="inline-flex items-center gap-2">
-            <MapPin size={16} className="dock-title-icon" /> Route Endpoints
+      <div>
+        <h2 className="card-title">
+          <span className="inline-flex items-center gap-1.5">
+            <MapPin size={16} className="text-emerald-800" /> Route Planning
           </span>
-          <span className="dock-badge">USA Only</span>
+          <span className="range-badge">UTC{tzLabel}</span>
         </h2>
 
         <div className="form-stack">
           <div className="field-group">
-            <label htmlFor="weather-start-address">Origin Address (USA)</label>
+            <label htmlFor="weather-start-address">
+              <span className="sr-only">Origin Address (USA) </span>From
+            </label>
             <input
               id="weather-start-address"
               type="text"
-              placeholder="e.g., Salt Lake City, UT"
+              placeholder="e.g., New York, NY"
               value={form.startAddress}
               onChange={(e) => onChange({ startAddress: e.target.value })}
             />
@@ -62,7 +65,7 @@ export function WeatherRouteForm({
           <div className="swap-row">
             <button
               type="button"
-              className="swap-btn"
+              className="btn btn-ghost"
               onClick={onSwapAddresses}
               disabled={isLoading}
               aria-label="Swap origin and destination addresses"
@@ -72,11 +75,13 @@ export function WeatherRouteForm({
           </div>
 
           <div className="field-group">
-            <label htmlFor="weather-dest-address">Destination Address (USA)</label>
+            <label htmlFor="weather-dest-address">
+              <span className="sr-only">Destination Address (USA) </span>To
+            </label>
             <input
               id="weather-dest-address"
               type="text"
-              placeholder="e.g., Cheyenne, WY"
+              placeholder="e.g., Chicago, IL"
               value={form.destinationAddress}
               onChange={(e) => onChange({ destinationAddress: e.target.value })}
             />
@@ -84,21 +89,10 @@ export function WeatherRouteForm({
               <span className="field-error">{errors.destinationAddress}</span>
             )}
           </div>
-        </div>
-      </section>
 
-      <section className="dock-section">
-        <h2 className="dock-title">
-          <span className="inline-flex items-center gap-2">
-            <Truck size={16} className="dock-title-icon" /> Dispatch & Truck Load
-          </span>
-          <span className="dock-badge">UTC{tzLabel}</span>
-        </h2>
-
-        <div className="form-stack">
           <div className="field-group">
             <label htmlFor="weather-departure-time" className="inline-flex items-center gap-1.5">
-              <CalendarClock size={14} className="text-sky-400" /> Departure Date & Time (Local UTC{tzLabel})
+              <CalendarClock size={13} className="text-emerald-800" /> Departure Date & Time
             </label>
             <input
               id="weather-departure-time"
@@ -111,29 +105,42 @@ export function WeatherRouteForm({
             )}
           </div>
 
-          <div className="field-group">
-            <label htmlFor="weather-load-weight" className="inline-flex items-center gap-1.5">
-              <Scale size={14} className="text-sky-400" /> Truck Load Weight (lbs)
-            </label>
-            <input
-              id="weather-load-weight"
-              type="number"
-              min="0"
-              step="500"
-              placeholder="e.g., 42000"
-              value={form.loadWeightLbs}
-              onChange={(e) => onChange({ loadWeightLbs: e.target.value })}
-            />
-            <span className="field-hint">
-              Wind rules escalate at <strong className="text-slate-200">&gt;30,000 lb</strong> (45–54 mph → No Travel) and{" "}
-              <strong className="text-slate-200">&gt;40,000 lb</strong> (35–44 mph → Severe).
-            </span>
-            {errors.loadWeightLbs && <span className="field-error">{errors.loadWeightLbs}</span>}
+          <div className="grid grid-cols-1 sm:grid-cols-[0.9fr_1.15fr] gap-2.5">
+            <div className="field-group">
+              <label htmlFor="weather-load-weight" className="inline-flex items-center gap-1">
+                <Scale size={13} className="text-emerald-800" /> Truck Load (lbs)
+              </label>
+              <input
+                id="weather-load-weight"
+                type="number"
+                min="0"
+                step="500"
+                placeholder="40000"
+                value={form.loadWeightLbs}
+                onChange={(e) => onChange({ loadWeightLbs: e.target.value })}
+              />
+              {errors.loadWeightLbs && <span className="field-error">{errors.loadWeightLbs}</span>}
+            </div>
+
+            <div className="field-group">
+              <label htmlFor="weather-route-profile" className="inline-flex items-center gap-1">
+                <Truck size={13} className="text-emerald-800" /> Profile
+              </label>
+              <select
+                id="weather-route-profile"
+                value={form.profile}
+                disabled={isLoading}
+                onChange={(e) => onChange({ profile: e.target.value as RoutingProfile })}
+              >
+                <option value="driving-hgv">Truck (HGV)</option>
+                <option value="driving-car">Standard (Car)</option>
+              </select>
+            </div>
           </div>
 
           <div className="field-group">
-            <span className="field-micro-label">Weather Checkpoint Interval</span>
-            <div className="segmented-group" role="group" aria-label="Checkpoint interval">
+            <span className="field-micro-label">Checkpoint Interval</span>
+            <div className="interval-pills" role="group" aria-label="Checkpoint interval">
               {INTERVAL_OPTIONS.map((miles) => {
                 const active = form.checkpointIntervalMiles === miles;
                 return (
@@ -143,9 +150,10 @@ export function WeatherRouteForm({
                     disabled={isLoading}
                     aria-pressed={active}
                     onClick={() => onChange({ checkpointIntervalMiles: miles })}
-                    className={`segmented-btn ${active ? "is-active" : ""}`}
+                    className={`interval-pill-btn ${active ? "is-active" : ""}`}
                   >
-                    Every {miles} mi
+                    <span className="sr-only">Every </span>
+                    {miles} mi
                   </button>
                 );
               })}
@@ -154,26 +162,18 @@ export function WeatherRouteForm({
               <span className="field-error">{errors.checkpointIntervalMiles}</span>
             )}
           </div>
-
-          <div className="field-group">
-            <label htmlFor="weather-route-profile">Routing Profile</label>
-            <select
-              id="weather-route-profile"
-              value={form.profile}
-              disabled={isLoading}
-              onChange={(e) => onChange({ profile: e.target.value as RoutingProfile })}
-            >
-              <option value="driving-hgv">Heavy Commercial Truck (driving-hgv)</option>
-              <option value="driving-car">Standard Driving (driving-car)</option>
-            </select>
-          </div>
-
-          <button type="submit" className="btn btn-primary w-full mt-1" disabled={isLoading}>
-            <CloudLightning size={15} />
-            {isLoading ? "Evaluating Routes & Weather..." : "Evaluate Weather Routes"}
-          </button>
         </div>
-      </section>
+      </div>
+
+      <button type="submit" className="btn btn-primary w-full mt-3" disabled={isLoading}>
+        {isLoading ? (
+          "Evaluating Weather Routes..."
+        ) : (
+          <>
+            Evaluate <span className="sr-only">Weather </span>Routes <ArrowRight size={14} />
+          </>
+        )}
+      </button>
     </form>
   );
 }

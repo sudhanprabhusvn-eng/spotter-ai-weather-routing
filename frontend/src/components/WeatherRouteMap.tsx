@@ -24,7 +24,7 @@ interface WeatherRouteMapProps {
   onSelectPreset?: (startAddress: string, destinationAddress: string) => void;
 }
 
-const SAFE_ROUTE_COLORS = ["#0284c7", "#0f766e", "#4f46e5"];
+const SAFE_ROUTE_COLORS = ["#0284c7", "#16a34a", "#ea580c"];
 const QUICK_PRESETS: Array<{ label: string; start: string; dest: string }> = [
   { label: "Salt Lake City → Cheyenne", start: "Salt Lake City, UT", dest: "Cheyenne, WY" },
   { label: "Boston → Portland", start: "Boston, MA", dest: "Portland, ME" },
@@ -562,10 +562,8 @@ export function WeatherRouteMap({
   return (
     <section className="card map-card" aria-label="Interactive weather route and checkpoint map">
       <div className="map-header">
-        <div className="flex flex-wrap items-center gap-3">
-          <span className="map-title">
-            Routes, Corridor Weather Heatmap & Checkpoints
-          </span>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <span className="map-title">Route Overview</span>
           <label className="map-toggle">
             <input
               type="checkbox"
@@ -597,6 +595,21 @@ export function WeatherRouteMap({
 
       <div className="map-container">
         <div ref={containerRef} style={{ width: "100%", height: "100%" }} />
+        {!isLoading && routes.length > 0 && (
+          <div className="map-route-key" aria-hidden="true">
+            {routes.map((rt, idx) => (
+              <div key={rt.route_id} className="inline-flex items-center gap-1.5">
+                <span
+                  className="inline-block w-2.5 h-2.5 rounded-full"
+                  style={{ background: getRouteStrokeColor(rt, idx) }}
+                />
+                <span>
+                  Route #{rt.rank} {rt.route_id === selectedRouteId ? "(Active)" : ""}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
         {isLoading && (
           <div className="map-empty-overlay">
             <div className="map-empty-chip">
@@ -631,13 +644,12 @@ export function WeatherRouteMap({
         )}
         {!isLoading && activeRoute && (
           <div className="map-active-hud" aria-hidden="true">
-            <span className="mono font-semibold text-sky-300">{activeRoute.route_id}</span>
-            <span className="text-slate-500">|</span>
+            <span className="inline-block w-2 h-2 rounded-full bg-lime-400" />
+            <span>Live Weather Map</span>
+            <span className="text-emerald-500">·</span>
             <span className="mono">{activeRoute.distance_miles.toFixed(1)} mi</span>
-            <span className="text-slate-500">|</span>
+            <span className="text-emerald-500">·</span>
             <span className="mono">{formatDuration(activeRoute.duration_minutes)}</span>
-            <span className="text-slate-500">|</span>
-            <span>Peak: {activeRoute.risk_summary.overall_risk}</span>
           </div>
         )}
         {!isLoading && routes.length > 0 && showHeatmap && !heatmapData.hasSufficientData && (

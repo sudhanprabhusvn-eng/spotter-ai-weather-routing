@@ -1,8 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   AlertTriangle,
+  ArrowRight,
+  BarChart3,
   CheckCircle2,
+  CloudSun,
+  Compass,
+  LayoutDashboard,
+  MapPin,
+  Navigation,
+  Search,
   Settings,
+  ShieldCheck,
   WifiOff,
 } from "lucide-react";
 import {
@@ -16,7 +25,13 @@ import {
 import { CheckpointDetailsPanel } from "./components/CheckpointDetailsPanel";
 import { CorridorAnalyticsPanel } from "./components/CorridorAnalyticsPanel";
 import { ForecastSliderBar } from "./components/ForecastSliderBar";
+import { RecommendedRouteCard } from "./components/RecommendedRouteCard";
 import { RouteComparisonPanel } from "./components/RouteComparisonPanel";
+import {
+  HeroTruckBackdrop,
+  SidebarTruckArtwork,
+  SpotterBrandLogo,
+} from "./components/SpotterArtwork";
 import { WeatherRouteForm } from "./components/WeatherRouteForm";
 import { WeatherRouteMap } from "./components/WeatherRouteMap";
 import type {
@@ -31,6 +46,8 @@ import {
 } from "./utils/weather";
 
 type HealthState = "checking" | "healthy" | "unhealthy";
+type NavSection = "dashboard" | "plan" | "analytics" | "forecast" | "settings";
+
 const SLIDER_DEBOUNCE_MS = 250;
 
 const createInitialWeatherForm = (): WeatherFormState => ({
@@ -52,6 +69,8 @@ export function App() {
   const [selectedRouteId, setSelectedRouteId] = useState<string | null>(null);
   const [selectedCheckpointSeq, setSelectedCheckpointSeq] = useState<number | null>(null);
 
+  const [activeNav, setActiveNav] = useState<NavSection>("dashboard");
+  const [quickSearch, setQuickSearch] = useState("");
   const [healthState, setHealthState] = useState<HealthState>("checking");
   const [showApiSettings, setShowApiSettings] = useState(false);
   const [apiBaseUrlInput, setApiBaseUrlInput] = useState(() => getConfiguredApiBaseUrl());
@@ -289,101 +308,242 @@ export function App() {
     void refreshHealth(fallback);
   };
 
+  const scrollToTarget = (id: string, focusSelector?: string) => {
+    const el = document.getElementById(id);
+    el?.scrollIntoView?.({ behavior: "smooth", block: "start" });
+    if (focusSelector) {
+      const target = document.querySelector<HTMLInputElement>(focusSelector);
+      target?.focus();
+    }
+  };
+
+  const handleNavClick = (section: NavSection) => {
+    setActiveNav(section);
+    if (section === "dashboard") {
+      window.scrollTo?.({ top: 0, behavior: "smooth" });
+    } else if (section === "plan") {
+      scrollToTarget("spotter-route-planning", "#weather-start-address");
+    } else if (section === "analytics") {
+      scrollToTarget("spotter-analytics-section");
+    } else if (section === "forecast") {
+      scrollToTarget("spotter-forecast-section");
+    } else if (section === "settings") {
+      setShowApiSettings((prev) => !prev);
+    }
+  };
+
+  const handleQuickSearchSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleaned = quickSearch.trim();
+    if (!cleaned) {
+      scrollToTarget("spotter-route-planning", "#weather-start-address");
+      return;
+    }
+    if (cleaned.includes("->") || cleaned.includes("→")) {
+      const [start, dest] = cleaned.split(/->|→/, 2).map((s) => s.trim());
+      handleFormChange({
+        ...(start ? { startAddress: start } : {}),
+        ...(dest ? { destinationAddress: dest } : {}),
+      });
+    } else if (!form.startAddress.trim()) {
+      handleFormChange({ startAddress: cleaned });
+    } else {
+      handleFormChange({ destinationAddress: cleaned });
+    }
+    scrollToTarget("spotter-route-planning", "#weather-start-address");
+  };
+
   const selectedRoute =
     result?.routes.find((r) => r.route_id === selectedRouteId) ??
     result?.routes[0] ??
     null;
 
   return (
-    <div className="app-shell">
-      <header className="topbar">
-        <div className="brand">
-          <div className="brand-mark" aria-hidden="true">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
-              <path
-                d="M4 17l6-8.5 4.5 5 5.5-6"
-                stroke="currentColor"
-                strokeWidth="2.2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-              <circle cx="20" cy="7.5" r="2.2" fill="currentColor" />
-            </svg>
+    <div className="dashboard-shell">
+      {/* Dark Forest Left Navigation Rail */}
+      <aside className="left-rail" aria-label="Primary navigation">
+        <div>
+          <div className="rail-brand">
+            <SpotterBrandLogo />
+            <div>
+              <h2 className="rail-brand-title">Spotter AI</h2>
+              <p className="rail-brand-sub">Smarter Routes. Safer Journeys</p>
+            </div>
           </div>
-          <div className="brand-copy">
-            <h1>Spotter Weather-Aware Truck Routing</h1>
-            <p>
-              Open-Meteo checkpoint forecasts · Load-adjusted safety ranking · Alternative corridors
-            </p>
-          </div>
+
+          <nav className="rail-nav">
+            <button
+              type="button"
+              onClick={() => handleNavClick("dashboard")}
+              className={`rail-nav-btn ${activeNav === "dashboard" ? "is-active" : ""}`}
+            >
+              <LayoutDashboard size={16} /> Dashboard
+            </button>
+            <button
+              type="button"
+              onClick={() => handleNavClick("plan")}
+              className={`rail-nav-btn ${activeNav === "plan" ? "is-active" : ""}`}
+            >
+              <MapPin size={16} /> Plan Route
+            </button>
+            <button
+              type="button"
+              onClick={() => handleNavClick("analytics")}
+              className={`rail-nav-btn ${activeNav === "analytics" ? "is-active" : ""}`}
+            >
+              <BarChart3 size={16} /> Analytics
+            </button>
+            <button
+              type="button"
+              onClick={() => handleNavClick("forecast")}
+              className={`rail-nav-btn ${activeNav === "forecast" ? "is-active" : ""}`}
+            >
+              <CloudSun size={16} /> Weather Forecast
+            </button>
+            <button
+              type="button"
+              onClick={() => handleNavClick("settings")}
+              className={`rail-nav-btn ${activeNav === "settings" ? "is-active" : ""}`}
+            >
+              <Settings size={16} /> Settings
+            </button>
+          </nav>
         </div>
 
-        <div className="topbar-controls">
-          <button
-            type="button"
-            className={`health-pill ${healthState}`}
-            onClick={() => void refreshHealth()}
-            title="Click to re-check backend API health"
-          >
-            {healthState === "healthy" && (
-              <>
-                <span className="health-dot" aria-hidden="true" />
-                <CheckCircle2 size={14} />
-              </>
-            )}
-            {healthState === "unhealthy" && <WifiOff size={14} />}
-            {healthState === "healthy"
-              ? "API Connected"
-              : healthState === "checking"
-                ? "Checking API..."
-                : "API Unreachable"}
-          </button>
-
-          <button
-            type="button"
-            className="topbar-settings-btn"
-            onClick={() => setShowApiSettings((prev) => !prev)}
-            aria-expanded={showApiSettings}
-          >
-            <Settings size={14} /> API Settings
-          </button>
+        <div className="rail-promo-card" aria-hidden="true">
+          <SidebarTruckArtwork />
+          <div className="rail-promo-caption">
+            <div className="text-xs font-bold leading-tight text-white">Drive Safer</div>
+            <div className="text-[10px] text-emerald-200/90 mt-0.5">
+              With Weather Intelligence
+            </div>
+          </div>
         </div>
-      </header>
+      </aside>
 
-      {showApiSettings && (
-        <div className="settings-bar">
-          <label>
-            Backend API Base URL (blank uses Vite proxy / same-origin `/api/v1`)
+      {/* Main Content Workspace */}
+      <div className="main-workspace">
+        <header className="top-header">
+          <form className="search-bar-form" onSubmit={handleQuickSearchSubmit}>
+            <Search size={15} className="text-slate-400 shrink-0" />
             <input
               type="text"
-              placeholder="http://127.0.0.1:8000"
-              value={apiBaseUrlInput}
-              onChange={(e) => setApiBaseUrlInput(e.target.value)}
+              placeholder="Search locations (e.g., Boston, MA -> Portland, ME)..."
+              value={quickSearch}
+              onChange={(e) => setQuickSearch(e.target.value)}
+              aria-label="Quick search US locations"
             />
-          </label>
-          <button type="button" className="btn btn-primary" onClick={handleSaveApiBaseUrl}>
-            Apply & Test Health
-          </button>
-          <button type="button" className="btn btn-secondary" onClick={handleResetApiBaseUrl}>
-            Reset Default
-          </button>
-          <p className="settings-hint">
-            Default env: {getDefaultApiBaseUrl() || "(same-origin proxy)"}
-          </p>
-        </div>
-      )}
+          </form>
 
-      <main className="workspace-grid">
-        <WeatherRouteForm
-          form={form}
-          errors={validationErrors}
-          isLoading={isLoading}
-          onChange={handleFormChange}
-          onSwapAddresses={handleSwapAddresses}
-          onSubmit={() => void handleEvaluate()}
-        />
+          <div className="topbar-controls">
+            <button
+              type="button"
+              className={`health-pill ${healthState}`}
+              onClick={() => void refreshHealth()}
+              title="Click to re-check backend API health"
+            >
+              {healthState === "healthy" && (
+                <>
+                  <span className="health-dot" aria-hidden="true" />
+                  <CheckCircle2 size={14} />
+                </>
+              )}
+              {healthState === "unhealthy" && <WifiOff size={14} />}
+              {healthState === "healthy"
+                ? "API Connected"
+                : healthState === "checking"
+                  ? "Checking API..."
+                  : "API Unreachable"}
+            </button>
 
-        <div className="main-stage">
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => setShowApiSettings((prev) => !prev)}
+              aria-expanded={showApiSettings}
+            >
+              <Settings size={14} /> API Settings
+            </button>
+
+            <div className="operator-avatar" title="Spotter Dispatch Operator" aria-hidden="true">
+              S
+            </div>
+          </div>
+        </header>
+
+        {showApiSettings && (
+          <div className="settings-bar">
+            <label>
+              Backend API Base URL (blank uses Vite proxy / same-origin `/api/v1`)
+              <input
+                type="text"
+                placeholder="http://127.0.0.1:8000"
+                value={apiBaseUrlInput}
+                onChange={(e) => setApiBaseUrlInput(e.target.value)}
+              />
+            </label>
+            <button type="button" className="btn btn-primary" onClick={handleSaveApiBaseUrl}>
+              Apply & Test Health
+            </button>
+            <button type="button" className="btn btn-secondary" onClick={handleResetApiBaseUrl}>
+              Reset Default
+            </button>
+            <p className="settings-hint">
+              Default env: {getDefaultApiBaseUrl() || "(same-origin proxy)"}
+            </p>
+          </div>
+        )}
+
+        <main className="content-stack">
+          {/* Hero Banner */}
+          <section className="hero-banner" aria-label="Spotter weather routing overview">
+            <HeroTruckBackdrop />
+
+            <div className="hero-left">
+              <h1 className="hero-title">Weather-Aware Truck Routing</h1>
+              <p className="hero-subtitle">Plan smarter. Drive safer.</p>
+              <button
+                type="button"
+                className="hero-cta"
+                onClick={() => scrollToTarget("spotter-route-planning", "#weather-start-address")}
+              >
+                Plan a New Route <ArrowRight size={15} />
+              </button>
+            </div>
+
+            <div className="hero-badges">
+              <div className="hero-glass-pill">
+                <div className="hero-glass-icon">
+                  <ShieldCheck size={17} />
+                </div>
+                <div>
+                  <div className="text-xs font-bold text-slate-900">Safer Routes</div>
+                  <div className="text-[11px] text-slate-600">Weather Intelligence</div>
+                </div>
+              </div>
+              <div className="hero-glass-pill">
+                <div className="hero-glass-icon">
+                  <CloudSun size={17} />
+                </div>
+                <div>
+                  <div className="text-xs font-bold text-slate-900">Real-Time Weather</div>
+                  <div className="text-[11px] text-slate-600">0–48h Horizon</div>
+                </div>
+              </div>
+              <div className="hero-glass-pill is-wide">
+                <div className="hero-glass-icon">
+                  <Navigation size={17} />
+                </div>
+                <div>
+                  <div className="text-xs font-bold text-slate-900">Optimized Truck Corridors</div>
+                  <div className="text-[11px] text-slate-600">
+                    Based on Risk & HGV Load Weight Analysis
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
           {apiError && (
             <div className="alert alert-error" role="alert">
               <AlertTriangle size={18} style={{ flexShrink: 0, marginTop: "2px" }} />
@@ -400,62 +560,59 @@ export function App() {
             </div>
           )}
 
-          <ForecastSliderBar
-            offsetHours={form.forecastOffsetHours ?? 0}
-            requestedDepartureTime={result?.query.departure_time ?? null}
-            effectiveDepartureTime={result?.query.effective_departure_time ?? null}
-            hasEvaluatedRoutes={result !== null}
-            isLoading={isLoading}
-            onOffsetChange={handleForecastOffsetChange}
-            onReset={handleResetForecastOffset}
-          />
+          {/* Primary 3-Column Row: Route Planning | Route Overview Map | Recommended Route */}
+          <div className="primary-trio-grid">
+            <WeatherRouteForm
+              form={form}
+              errors={validationErrors}
+              isLoading={isLoading}
+              onChange={handleFormChange}
+              onSwapAddresses={handleSwapAddresses}
+              onSubmit={() => void handleEvaluate()}
+            />
 
-          <WeatherRouteMap
-            origin={result?.query.origin ?? null}
-            destination={result?.query.destination ?? null}
-            routes={result?.routes ?? []}
-            selectedRouteId={selectedRoute?.route_id ?? null}
-            selectedCheckpointSeq={selectedCheckpointSeq}
-            isLoading={isLoading}
-            onSelectRoute={handleSelectRoute}
-            onSelectCheckpoint={setSelectedCheckpointSeq}
-            onSelectPreset={(startAddress, destinationAddress) => {
-              handleFormChange({ startAddress, destinationAddress });
-            }}
-          />
+            <WeatherRouteMap
+              origin={result?.query.origin ?? null}
+              destination={result?.query.destination ?? null}
+              routes={result?.routes ?? []}
+              selectedRouteId={selectedRoute?.route_id ?? null}
+              selectedCheckpointSeq={selectedCheckpointSeq}
+              isLoading={isLoading}
+              onSelectRoute={handleSelectRoute}
+              onSelectCheckpoint={setSelectedCheckpointSeq}
+              onSelectPreset={(startAddress, destinationAddress) => {
+                handleFormChange({ startAddress, destinationAddress });
+              }}
+            />
 
-          {!result && !isLoading && (
-            <section className="card spotter-animate-in" aria-label="Spotter safety threshold reference">
-              <div className="card-title">
-                <span>Active Fleet Safety & Risk Matrix</span>
-                <span className="mono text-[11px] font-medium text-slate-500">
-                  4-Level Priority: Safe → Severe mi → High mi → Avg Risk → Time
-                </span>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs">
-                <div className="kpi-tile">
-                  <div className="kpi-label">Wind Thresholds</div>
-                  <div className="kpi-value mono text-sm">25 · 35 · 45 · 55 mph</div>
-                  <div className="kpi-sub">Mod / High / Severe / No Travel</div>
-                </div>
-                <div className="kpi-tile">
-                  <div className="kpi-label">Rain Intensity</div>
-                  <div className="kpi-value mono text-sm">0.10 · 0.25 · 0.50 · &gt;1.0</div>
-                  <div className="kpi-sub">Inches/hr Open-Meteo hourly rate</div>
-                </div>
-                <div className="kpi-tile">
-                  <div className="kpi-label">Snowfall Rate</div>
-                  <div className="kpi-value mono text-sm">0.5 · 1.0 · 2.0 · &gt;3.0</div>
-                  <div className="kpi-sub">Inches/hr along corridor checkpoints</div>
-                </div>
-                <div className="kpi-tile">
-                  <div className="kpi-label">HGV Load Escalation</div>
-                  <div className="kpi-value mono text-sm">&gt;30k · &gt;40k lb</div>
-                  <div className="kpi-sub">45–54 mph→No Travel · 35–44 mph→Severe</div>
-                </div>
-              </div>
-            </section>
-          )}
+            <RecommendedRouteCard
+              result={result}
+              onViewDetails={() => scrollToTarget("spotter-checkpoint-section")}
+            />
+          </div>
+
+          {/* Bottom 4-Card Telemetry & Forecast Timeline Row */}
+          <div id="spotter-analytics-section" className="bottom-quad-grid">
+            <CorridorAnalyticsPanel
+              result={result}
+              selectedRoute={selectedRoute}
+              selectedCheckpointSeq={selectedCheckpointSeq}
+              onSelectCheckpoint={setSelectedCheckpointSeq}
+              onViewAllRoutes={() => scrollToTarget("spotter-comparison-section")}
+            />
+
+            <ForecastSliderBar
+              offsetHours={form.forecastOffsetHours ?? 0}
+              requestedDepartureTime={result?.query.departure_time ?? null}
+              effectiveDepartureTime={result?.query.effective_departure_time ?? null}
+              selectedRoute={selectedRoute}
+              hasEvaluatedRoutes={result !== null}
+              isLoading={isLoading}
+              onOffsetChange={handleForecastOffsetChange}
+              onReset={handleResetForecastOffset}
+              onSelectCheckpoint={setSelectedCheckpointSeq}
+            />
+          </div>
 
           {isLoading && !result && (
             <section className="card" aria-label="Loading route evaluation">
@@ -470,33 +627,57 @@ export function App() {
             </section>
           )}
 
+          {/* Detailed Route Comparison Cards & Checkpoint Telemetry Table */}
           {result && (
-            <RouteComparisonPanel
-              result={result}
-              selectedRouteId={selectedRoute?.route_id ?? null}
-              onSelectRoute={handleSelectRoute}
-            />
-          )}
-
-          {result && selectedRoute && (
-            <CorridorAnalyticsPanel
-              result={result}
-              selectedRoute={selectedRoute}
-              selectedCheckpointSeq={selectedCheckpointSeq}
-              onSelectCheckpoint={setSelectedCheckpointSeq}
-            />
+            <div id="spotter-comparison-section">
+              <RouteComparisonPanel
+                result={result}
+                selectedRouteId={selectedRoute?.route_id ?? null}
+                onSelectRoute={handleSelectRoute}
+              />
+            </div>
           )}
 
           {selectedRoute && (
-            <CheckpointDetailsPanel
-              route={selectedRoute}
-              selectedCheckpointSeq={selectedCheckpointSeq}
-              etaDisclaimer={result?.methodology.eta_disclaimer}
-              onSelectCheckpoint={setSelectedCheckpointSeq}
-            />
+            <div id="spotter-checkpoint-section">
+              <CheckpointDetailsPanel
+                route={selectedRoute}
+                selectedCheckpointSeq={selectedCheckpointSeq}
+                etaDisclaimer={result?.methodology.eta_disclaimer}
+                onSelectCheckpoint={setSelectedCheckpointSeq}
+              />
+            </div>
           )}
-        </div>
-      </main>
+        </main>
+
+        <footer className="dashboard-footer">
+          <div className="inline-flex items-center gap-2 font-semibold text-white">
+            <Compass size={15} className="text-lime-400" /> Spotter AI
+          </div>
+          <span className="text-emerald-200/80">Smarter Logistics. Safer Roads.</span>
+          <div className="flex items-center gap-4">
+            <a
+              href="https://github.com/sudhanprabhusvn-eng/spotter-ai-weather-routing"
+              target="_blank"
+              rel="noreferrer"
+              className="footer-link"
+            >
+              GitHub
+            </a>
+            <a href="/api/v1/docs/" target="_blank" rel="noreferrer" className="footer-link">
+              Documentation
+            </a>
+            <a
+              href="/api/v1/health/"
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1.5 rounded-full bg-emerald-900/90 border border-emerald-600/40 px-2.5 py-0.5 text-[11px] font-semibold text-lime-200 no-underline"
+            >
+              <span className="w-1.5 h-1.5 rounded-full bg-lime-400" /> Live
+            </a>
+          </div>
+        </footer>
+      </div>
     </div>
   );
 }

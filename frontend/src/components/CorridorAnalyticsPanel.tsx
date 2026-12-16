@@ -1,75 +1,114 @@
-import { Activity, Gauge, ShieldCheck, TriangleAlert, Wind } from "lucide-react";
+import { ArrowRight, BarChart3, CloudRain, CloudSnow, PieChart, ShieldCheck, Wind } from "lucide-react";
 import type { EvaluatedCheckpointDto, EvaluatedRouteDto, WeatherRouteEvaluateResponseDto } from "../types/api";
-import { formatDuration, getRiskColors } from "../utils/weather";
+import { getRiskColors } from "../utils/weather";
 
 interface CorridorAnalyticsPanelProps {
-  result: WeatherRouteEvaluateResponseDto;
-  selectedRoute: EvaluatedRouteDto;
+  result: WeatherRouteEvaluateResponseDto | null;
+  selectedRoute: EvaluatedRouteDto | null;
   selectedCheckpointSeq: number | null;
   onSelectCheckpoint: (sequenceNumber: number) => void;
+  onViewAllRoutes: () => void;
 }
 
-const CHART_WIDTH = 640;
-const CHART_HEIGHT = 152;
-const PAD_LEFT = 36;
-const PAD_RIGHT = 14;
-const PAD_TOP = 16;
-const PAD_BOTTOM = 24;
-
-function buildWindSeries(checkpoints: EvaluatedCheckpointDto[]) {
-  const validWinds = checkpoints
-    .map((cp) => cp.weather.wind_speed_mph)
-    .filter((v): v is number => v !== null && Number.isFinite(v));
-  const rawMax = validWinds.length > 0 ? Math.max(...validWinds) : 0;
-  const maxWind = Math.max(40, Math.ceil((rawMax + 5) / 10) * 10);
-  const maxDist = Math.max(
-    checkpoints[checkpoints.length - 1]?.cumulative_distance_miles ?? 1,
-    1
-  );
-
-  const plotW = CHART_WIDTH - PAD_LEFT - PAD_RIGHT;
-  const plotH = CHART_HEIGHT - PAD_TOP - PAD_BOTTOM;
-
-  const toX = (dist: number) => PAD_LEFT + (Math.min(Math.max(dist, 0), maxDist) / maxDist) * plotW;
-  const toY = (mph: number) => PAD_TOP + plotH - (Math.min(Math.max(mph, 0), maxWind) / maxWind) * plotH;
-
-  const points = checkpoints.map((cp) => {
-    const w = cp.weather.wind_speed_mph;
-    const x = toX(cp.cumulative_distance_miles);
-    const y = w !== null && Number.isFinite(w) ? toY(w) : null;
-    return { cp, x, y, wind: w };
-  });
-
-  const pathSegments: string[] = [];
-  let inSegment = false;
-  for (const pt of points) {
-    if (pt.y === null) {
-      inSegment = false;
-      continue;
-    }
-    pathSegments.push(`${inSegment ? "L" : "M"} ${pt.x.toFixed(1)} ${pt.y.toFixed(1)}`);
-    inSegment = true;
-  }
-
-  return { maxWind, maxDist, toY, points, pathD: pathSegments.join(" ") };
-}
+const WAVE_W = 260;
+const WAVE_H = 74;
 
 export function CorridorAnalyticsPanel({
   result,
   selectedRoute,
   selectedCheckpointSeq,
   onSelectCheckpoint,
+  onViewAllRoutes,
 }: CorridorAnalyticsPanelProps) {
+  // Clean pre-evaluation placeholder state (exact thresholds, zero fake numbers)
+  if (!result || !selectedRoute) {
+    return (
+      <>
+        <section className="card flex flex-col justify-between" aria-label="Route comparison preview">
+          <div>
+            <h2 className="card-title">
+              <span className="inline-flex items-center gap-1.5">
+                <BarChart3 size={15} className="text-emerald-800" /> Route Comparison
+              </span>
+            </h2>
+            <p className="text-xs text-slate-600 m-0 leading-relaxed">
+              Up to 3 alternative corridors are ranked strictly by fewest Severe miles, fewest High
+              miles, lowest average risk score, and shortest travel time.
+            </p>
+          </div>
+          <div className="mt-3 rounded-lg border border-dashed border-slate-200 bg-slate-50/70 p-3 text-center text-xs text-slate-500">
+            Evaluate a route to compare distance and duration bars.
+          </div>
+        </section>
+
+        <section className="card flex flex-col justify-between" aria-label="Risk distribution reference">
+          <div>
+            <h2 className="card-title">
+              <span className="inline-flex items-center gap-1.5">
+                <ShieldCheck size={15} className="text-emerald-800" /> Risk Distribution
+              </span>
+            </h2>
+            <div className="space-y-1.5 text-xs">
+              {[
+                { label: "Low", desc: "Normal dispatch", color: "#16a34a" },
+                { label: "Moderate", desc: "Wind 25–34 · Rain 0.10+", color: "#eab308" },
+                { label: "High", desc: "Wind 35–44 · Rain 0.25+", color: "#f97316" },
+                { label: "Severe", desc: "Wind 45–54 · Snow 2.0+", color: "#dc2626" },
+                { label: "No Travel", desc: "Wind 55+ or >30k lb @45+", color: "#7f1d1d" },
+              ].map((tier) => (
+                <div key={tier.label} className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 font-semibold text-slate-700">
+                    <span className="w-2.5 h-2.5 rounded-full" style={{ background: tier.color }} />
+                    {tier.label}
+                  </span>
+                  <span className="mono text-[11px] text-slate-500">{tier.desc}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <section className="card flex flex-col justify-between" aria-label="Weather insights reference">
+          <div>
+            <h2 className="card-title">
+              <span className="inline-flex items-center gap-1.5">
+                <Wind size={15} className="text-emerald-800" /> Weather Insights
+              </span>
+            </h2>
+            <div className="grid grid-cols-3 gap-2 text-center text-xs mt-2">
+              <div className="rounded-lg bg-slate-50 p-2 border border-slate-200">
+                <Wind size={16} className="mx-auto text-sky-700 mb-1" />
+                <div className="font-semibold text-slate-800">Wind</div>
+                <div className="mono text-[11px] text-slate-500">mph</div>
+              </div>
+              <div className="rounded-lg bg-slate-50 p-2 border border-slate-200">
+                <CloudRain size={16} className="mx-auto text-sky-700 mb-1" />
+                <div className="font-semibold text-slate-800">Rainfall</div>
+                <div className="mono text-[11px] text-slate-500">in/hr</div>
+              </div>
+              <div className="rounded-lg bg-slate-50 p-2 border border-slate-200">
+                <CloudSnow size={16} className="mx-auto text-sky-700 mb-1" />
+                <div className="font-semibold text-slate-800">Snowfall</div>
+                <div className="mono text-[11px] text-slate-500">in/hr</div>
+              </div>
+            </div>
+          </div>
+          <p className="mt-3 mb-0 text-[11px] text-slate-500">
+            Fetched live from Open-Meteo hourly series aligned to each checkpoint ETA.
+          </p>
+        </section>
+      </>
+    );
+  }
+
   const summary = selectedRoute.risk_summary;
   const totalMi = Math.max(summary.total_distance_miles, 0.0001);
   const safeRoutesCount = result.routes.filter((r) => r.is_safe).length;
-
   const checkpoints = selectedRoute.checkpoints;
+
   let peakWindCp: EvaluatedCheckpointDto | null = null;
   let peakRainVal = 0;
   let peakSnowVal = 0;
-  let escalatedCount = 0;
-
   for (const cp of checkpoints) {
     if (
       cp.weather.wind_speed_mph !== null &&
@@ -84,282 +123,304 @@ export function CorridorAnalyticsPanel({
     if (cp.weather.snow_in_per_hr !== null) {
       peakSnowVal = Math.max(peakSnowVal, cp.weather.snow_in_per_hr);
     }
-    if (cp.risks.load_adjustment_applied) {
-      escalatedCount += 1;
-    }
   }
 
   const clearSharePct = Math.min(
     100,
     Math.max(0, ((summary.low_miles + summary.moderate_miles) / totalMi) * 100)
   );
+  const lowPct = Math.min(100, Math.max(0, (summary.low_miles / totalMi) * 100));
 
-  const segments = [
-    { key: "Low", label: "Low", miles: summary.low_miles, color: "#16a34a" },
-    { key: "Moderate", label: "Moderate", miles: summary.moderate_miles, color: "#ca8a04" },
-    { key: "High", label: "High", miles: summary.high_miles, color: "#ea580c" },
-    { key: "Severe", label: "Severe", miles: summary.severe_miles, color: "#dc2626" },
-    { key: "No Travel", label: "No Travel", miles: summary.no_travel_miles, color: "#7f1d1d" },
+  const riskSlices = [
+    { label: "Low", miles: summary.low_miles, color: "#16a34a" },
+    { label: "Moderate", miles: summary.moderate_miles, color: "#eab308" },
+    { label: "High", miles: summary.high_miles, color: "#f97316" },
+    { label: "Severe", miles: summary.severe_miles, color: "#dc2626" },
+    { label: "No Travel", miles: summary.no_travel_miles, color: "#7f1d1d" },
   ];
 
-  const chart = buildWindSeries(checkpoints);
-  const thresholdLines = [
-    { mph: 25, label: "25 Mod", color: "#ca8a04" },
-    { mph: 35, label: "35 High", color: "#ea580c" },
-    { mph: 45, label: "45 Sev", color: "#dc2626" },
-    { mph: 55, label: "55 Stop", color: "#7f1d1d" },
-  ].filter((t) => t.mph <= chart.maxWind);
+  // Donut segments math (circumference of r=32)
+  const rDonut = 32;
+  const cDonut = 2 * Math.PI * rDonut;
+  let accumOffset = 0;
+
+  // Bar comparison chart scaling
+  const maxDist = Math.max(...result.routes.map((r) => r.distance_miles), 1);
+  const maxDur = Math.max(...result.routes.map((r) => r.duration_minutes), 1);
+  const barColors = ["#144530", "#eab308", "#0284c7"];
+
+  // Wind wave SVG points
+  const maxWind = Math.max(
+    35,
+    ...checkpoints
+      .map((cp) => cp.weather.wind_speed_mph ?? 0)
+      .filter((v) => Number.isFinite(v))
+  );
+  const routeSpan = Math.max(checkpoints[checkpoints.length - 1]?.cumulative_distance_miles ?? 1, 1);
+  const wavePts = checkpoints
+    .map((cp) => {
+      if (cp.weather.wind_speed_mph === null) return null;
+      const x = 8 + (cp.cumulative_distance_miles / routeSpan) * (WAVE_W - 16);
+      const y = WAVE_H - 12 - (cp.weather.wind_speed_mph / maxWind) * (WAVE_H - 22);
+      return { cp, x, y, wind: cp.weather.wind_speed_mph };
+    })
+    .filter((v): v is NonNullable<typeof v> => v !== null);
+
+  const lineD = wavePts
+    .map((pt, i) => `${i === 0 ? "M" : "L"} ${pt.x.toFixed(1)} ${pt.y.toFixed(1)}`)
+    .join(" ");
+  const areaD =
+    wavePts.length >= 2
+      ? `${lineD} L ${wavePts[wavePts.length - 1].x.toFixed(1)} ${WAVE_H - 6} L ${wavePts[0].x.toFixed(1)} ${WAVE_H - 6} Z`
+      : "";
 
   return (
-    <section className="card spotter-animate-in" aria-label="Corridor weather analytics">
-      <div className="card-title">
-        <span className="inline-flex items-center gap-1.5">
-          <Activity size={15} className="text-sky-700" />
-          Corridor Analytics · <span className="mono">{selectedRoute.route_id}</span>
-        </span>
-        <span className="mono text-[11px] font-medium text-stone-500">
-          Load: {result.query.load_weight_lbs.toLocaleString()} lb · {checkpoints.length} checkpoints
-        </span>
-      </div>
-
-      {/* 4 Genuine Telemetry KPIs */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 mb-3.5">
-        <div className="kpi-tile">
-          <div className="kpi-label">
-            <ShieldCheck size={12} /> Safe Corridor Share
+    <div aria-label="Corridor weather analytics" className="contents">
+      {/* Card 1: Route Comparison Bar Chart */}
+      <section className="card spotter-animate-in flex flex-col justify-between">
+        <div>
+          <div className="card-title">
+            <span className="inline-flex items-center gap-1.5">
+              <BarChart3 size={15} className="text-emerald-800" /> Route Comparison
+            </span>
+            <button type="button" className="btn btn-ghost" onClick={onViewAllRoutes}>
+              View All <ArrowRight size={11} />
+            </button>
           </div>
-          <div className="kpi-value mono">{clearSharePct.toFixed(0)}%</div>
-          <div className="kpi-sub">
-            {safeRoutesCount}/{result.routes.length} routes safe · Avg risk{" "}
-            <span className="mono font-semibold">{summary.average_risk_score.toFixed(2)}</span>
+
+          <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-600 mb-2">
+            {result.routes.map((rt, idx) => (
+              <span key={rt.route_id} className="inline-flex items-center gap-1 font-medium">
+                <span
+                  className="w-2.5 h-2.5 rounded-full"
+                  style={{ background: rt.is_safe ? barColors[idx % barColors.length] : "#7f1d1d" }}
+                />
+                Route {rt.rank}
+              </span>
+            ))}
+          </div>
+
+          <div className="grid grid-cols-2 gap-3 mt-2">
+            {/* Distance bars */}
+            <div>
+              <div className="flex items-end justify-around h-24 px-1 border-b border-slate-200 gap-1.5">
+                {result.routes.map((rt, idx) => {
+                  const hPct = Math.max(18, (rt.distance_miles / maxDist) * 100);
+                  return (
+                    <div key={rt.route_id} className="flex flex-col items-center flex-1 h-full justify-end">
+                      <span className="mono text-[9px] font-semibold text-slate-600 mb-0.5">
+                        {Math.round(rt.distance_miles)}
+                      </span>
+                      <div
+                        className="w-full max-w-[26px] rounded-t transition-all duration-300"
+                        style={{
+                          height: `${hPct}%`,
+                          background: rt.is_safe ? barColors[idx % barColors.length] : "#7f1d1d",
+                        }}
+                        title={`Route #${rt.rank}: ${rt.distance_miles.toFixed(1)} mi`}
+                      />
+                    </div>
+                  );
+                })}
+              </div>
+              <div className="text-center text-[11px] font-semibold text-slate-600 mt-1">
+                Distance (mi)
+              </div>
+            </div>
+
+            {/* Duration bars */}
+            <div>
+              <div className="flex items-end justify-around h-24 px-1 border-b border-slate-200 gap-1.5">
+                {result.routes.map((rt, idx) => {
+                  const hPct = Math.max(18, (rt.duration_minutes / maxDur) * 100);
+                  return (
+                    <div key={rt.route_id} className="flex flex-col items-center flex-1 h-full justify-end">
+                      <span className="mono text-[9px] font-semibold text-slate-600 mb-0.5">
+                        {(rt.duration_minutes / 60).toFixed(1)}h
+                      </span>
+                      <div
+                        className="w-full max-w-[26px] rounded-t transition-all duration-300"
+                        style={{
+                          height: `${hPct}%`,
+                          background: rt.is_safe ? barColors[idx % barColors.length] : "#7f1d1d",
+                        }}
+                        title={`Route #${rt.rank}: ${(rt.duration_minutes / 60).toFixed(1)} hr`}
+                      />
+                    </div>
+                  );
+                })}
+              </div>
+              <div className="text-center text-[11px] font-semibold text-slate-600 mt-1">
+                Duration (hr)
+              </div>
+            </div>
           </div>
         </div>
 
-        <div className="kpi-tile">
-          <div className="kpi-label">
-            <Wind size={12} /> Peak Wind Along Route
-          </div>
-          <div className="kpi-value mono">
-            {peakWindCp?.weather.wind_speed_mph !== null && peakWindCp?.weather.wind_speed_mph !== undefined
-              ? `${peakWindCp.weather.wind_speed_mph.toFixed(1)} mph`
-              : "N/A"}
-          </div>
-          <div className="kpi-sub">
-            {peakWindCp
-              ? `At Mile ${peakWindCp.cumulative_distance_miles.toFixed(1)} (#${peakWindCp.sequence_number})`
-              : "No checkpoint wind data"}
-          </div>
+        <div className="mt-2 pt-2 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-600">
+          <span>Safe Corridor Share</span>
+          <strong className="mono text-slate-900">
+            {clearSharePct.toFixed(0)}% ({safeRoutesCount}/{result.routes.length} safe)
+          </strong>
+        </div>
+      </section>
+
+      {/* Card 2: Risk Distribution Donut Chart */}
+      <section className="card spotter-animate-in flex flex-col justify-between">
+        <div className="card-title">
+          <span className="inline-flex items-center gap-1.5">
+            <PieChart size={15} className="text-emerald-800" /> Risk Distribution
+          </span>
+          <span className="mono text-[11px] text-slate-500">Route #{selectedRoute.rank}</span>
         </div>
 
-        <div className="kpi-tile">
-          <div className="kpi-label">
-            <Gauge size={12} /> Peak Precip & Escalations
-          </div>
-          <div className="kpi-value mono">
-            {peakSnowVal > 0
-              ? `${peakSnowVal.toFixed(2)} in/hr snow`
-              : `${peakRainVal.toFixed(2)} in/hr rain`}
-          </div>
-          <div className="kpi-sub">
-            {escalatedCount > 0
-              ? `${escalatedCount} checkpoint(s) load-escalated`
-              : `Rain ${peakRainVal.toFixed(2)} · Snow ${peakSnowVal.toFixed(2)} in/hr`}
-          </div>
-        </div>
-
-        <div className="kpi-tile">
-          <div className="kpi-label">
-            <TriangleAlert size={12} /> Transit & Risk Exposure
-          </div>
-          <div className="kpi-value mono">{formatDuration(selectedRoute.duration_minutes)}</div>
-          <div className="kpi-sub">
-            <span className="mono">{selectedRoute.distance_miles.toFixed(1)} mi</span> ·{" "}
-            {(summary.severe_miles + summary.no_travel_miles).toFixed(1)} mi severe/stop
-          </div>
-        </div>
-      </div>
-
-      {/* Stacked Mileage Exposure Bar */}
-      <div className="mb-3.5">
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs mb-1.5">
-          <span className="font-semibold text-stone-700">Mileage Risk Distribution</span>
-          <div className="flex flex-wrap items-center gap-2.5 text-[11px] text-stone-600">
-            {segments
-              .filter((s) => s.miles > 0)
-              .map((s) => (
-                <span key={s.key} className="inline-flex items-center gap-1">
-                  <span
-                    className="inline-block w-2 h-2 rounded-full"
-                    style={{ background: s.color }}
+        <div className="flex items-center gap-3 my-auto">
+          <div className="relative h-24 w-24 shrink-0">
+            <svg viewBox="0 0 84 84" className="h-24 w-24 -rotate-90">
+              <circle cx="42" cy="42" r={rDonut} fill="none" stroke="#e5e7eb" strokeWidth="10" />
+              {riskSlices.map((slice) => {
+                const frac = slice.miles / totalMi;
+                if (frac <= 0) return null;
+                const segLen = frac * cDonut;
+                const dashOffset = -accumOffset;
+                accumOffset += segLen;
+                return (
+                  <circle
+                    key={slice.label}
+                    cx="42"
+                    cy="42"
+                    r={rDonut}
+                    fill="none"
+                    stroke={slice.color}
+                    strokeWidth="10"
+                    strokeDasharray={`${segLen} ${cDonut - segLen}`}
+                    strokeDashoffset={dashOffset}
                   />
-                  <span>{s.label}:</span>
-                  <strong className="mono text-stone-900">{s.miles.toFixed(1)} mi</strong>
-                </span>
-              ))}
-          </div>
-        </div>
-
-        <div
-          className="exposure-track"
-          role="img"
-          aria-label={`Risk exposure bar for ${selectedRoute.route_id}`}
-        >
-          {segments.map((seg) => {
-            const pct = (seg.miles / totalMi) * 100;
-            if (pct <= 0) {
-              return null;
-            }
-            return (
-              <div
-                key={seg.key}
-                className="exposure-segment"
-                style={{ width: `${pct}%`, background: seg.color }}
-                title={`${seg.label}: ${seg.miles.toFixed(1)} mi (${pct.toFixed(0)}%)`}
-              />
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Interactive Checkpoint Wind Profile SVG */}
-      {checkpoints.length >= 2 && (
-        <div className="rounded border border-stone-200 bg-stone-50/60 p-2.5">
-          <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
-            <span className="text-xs font-semibold text-stone-800">
-              Checkpoint Wind Profile (mph vs. Route Milepost)
-            </span>
-            <span className="text-[11px] text-stone-500">
-              Click any node to inspect checkpoint weather & pan map
-            </span>
+                );
+              })}
+            </svg>
+            <div className="absolute inset-0 flex flex-col items-center justify-center leading-none">
+              <span className="mono text-base font-bold text-slate-900">{lowPct.toFixed(0)}%</span>
+              <span className="text-[9px] text-slate-500">Low Risk</span>
+            </div>
           </div>
 
-          <svg
-            viewBox={`0 0 ${CHART_WIDTH} ${CHART_HEIGHT}`}
-            className="w-full h-36 overflow-visible select-none"
-            role="img"
-            aria-label="Checkpoint wind speed profile chart"
-          >
-            {/* Threshold guide lines */}
-            {thresholdLines.map((t) => {
-              const y = chart.toY(t.mph);
+          <div className="flex-1 space-y-1 text-xs min-w-0">
+            {riskSlices.map((slice) => {
+              const pct = Math.round((slice.miles / totalMi) * 100);
               return (
-                <g key={t.mph}>
-                  <line
-                    x1={PAD_LEFT}
-                    y1={y}
-                    x2={CHART_WIDTH - PAD_RIGHT}
-                    y2={y}
-                    stroke={t.color}
-                    strokeWidth="1"
-                    strokeDasharray="3 3"
-                    opacity="0.5"
-                  />
-                  <text
-                    x={PAD_LEFT - 4}
-                    y={y + 3}
-                    textAnchor="end"
-                    fontSize="9"
-                    fill={t.color}
-                    className="mono"
-                  >
-                    {t.mph}
-                  </text>
-                </g>
+                <div key={slice.label} className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 text-slate-700">
+                    <span
+                      className="w-2 h-2 rounded-full shrink-0"
+                      style={{ background: slice.color }}
+                    />
+                    {slice.label}
+                  </span>
+                  <span className="mono font-semibold text-slate-900">{pct}%</span>
+                </div>
               );
             })}
+          </div>
+        </div>
+      </section>
 
-            {/* Baseline */}
-            <line
-              x1={PAD_LEFT}
-              y1={CHART_HEIGHT - PAD_BOTTOM}
-              x2={CHART_WIDTH - PAD_RIGHT}
-              y2={CHART_HEIGHT - PAD_BOTTOM}
-              stroke="#cbd5e1"
-              strokeWidth="1"
-            />
-            <text
-              x={PAD_LEFT}
-              y={CHART_HEIGHT - 6}
-              fontSize="9"
-              fill="#6b7280"
-              className="mono"
-            >
-              0 mi
-            </text>
-            <text
-              x={CHART_WIDTH - PAD_RIGHT}
-              y={CHART_HEIGHT - 6}
-              textAnchor="end"
-              fontSize="9"
-              fill="#6b7280"
-              className="mono"
-            >
-              {chart.maxDist.toFixed(1)} mi
-            </text>
+      {/* Card 3: Weather Insights (Peak Wind, Rain, Snow + Clickable Sparkline) */}
+      <section className="card spotter-animate-in flex flex-col justify-between">
+        <div>
+          <div className="card-title">
+            <span className="inline-flex items-center gap-1.5">
+              <Wind size={15} className="text-emerald-800" /> Weather Insights
+            </span>
+            <span className="mono text-[11px] text-slate-500">Peak Corridor</span>
+          </div>
 
-            {/* Wind polyline */}
-            {chart.pathD && (
-              <path
-                d={chart.pathD}
-                fill="none"
-                stroke="#0284c7"
-                strokeWidth="2.4"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                className="chart-line-path"
-              />
-            )}
+          <div className="grid grid-cols-3 gap-1.5 text-center my-1">
+            <div className="rounded-lg bg-slate-50 px-1.5 py-2 border border-slate-200/80">
+              <Wind size={15} className="mx-auto text-sky-700 mb-0.5" />
+              <div className="text-[10px] text-slate-500">Wind</div>
+              <div className="mono text-xs font-bold text-slate-900">
+                {peakWindCp?.weather.wind_speed_mph !== null &&
+                peakWindCp?.weather.wind_speed_mph !== undefined
+                  ? `${peakWindCp.weather.wind_speed_mph.toFixed(1)} mph`
+                  : "N/A"}
+              </div>
+            </div>
+            <div className="rounded-lg bg-slate-50 px-1.5 py-2 border border-slate-200/80">
+              <CloudRain size={15} className="mx-auto text-sky-700 mb-0.5" />
+              <div className="text-[10px] text-slate-500">Rainfall</div>
+              <div className="mono text-xs font-bold text-slate-900">
+                {peakRainVal.toFixed(2)} in/hr
+              </div>
+            </div>
+            <div className="rounded-lg bg-slate-50 px-1.5 py-2 border border-slate-200/80">
+              <CloudSnow size={15} className="mx-auto text-sky-700 mb-0.5" />
+              <div className="text-[10px] text-slate-500">Snowfall</div>
+              <div className="mono text-xs font-bold text-slate-900">
+                {peakSnowVal.toFixed(2)} in/hr
+              </div>
+            </div>
+          </div>
+        </div>
 
-            {/* Interactive Checkpoint Nodes */}
-            {chart.points.map(({ cp, x, y, wind }) => {
-              if (y === null) {
-                return null;
-              }
-              const isSelected = cp.sequence_number === selectedCheckpointSeq;
-              const { markerFill } = getRiskColors(cp.risks.load_adjusted_risk);
-              return (
-                <g
-                  key={cp.sequence_number}
-                  role="button"
-                  tabIndex={0}
-                  aria-label={`Inspect checkpoint ${cp.sequence_number}: ${wind?.toFixed(1)} mph, ${cp.risks.load_adjusted_risk}`}
-                  className="cursor-pointer chart-node"
-                  onClick={() => onSelectCheckpoint(cp.sequence_number)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === " ") {
-                      e.preventDefault();
-                      onSelectCheckpoint(cp.sequence_number);
-                    }
-                  }}
-                >
-                  <title>
-                    {`#${cp.sequence_number} (${cp.cumulative_distance_miles.toFixed(1)} mi): ${wind?.toFixed(1)} mph · ${cp.risks.load_adjusted_risk}`}
-                  </title>
-                  {isSelected && (
+        {/* Interactive Wave Chart */}
+        {wavePts.length >= 2 && (
+          <div className="mt-1">
+            <svg viewBox={`0 0 ${WAVE_W} ${WAVE_H}`} className="w-full h-[74px] overflow-visible">
+              <defs>
+                <linearGradient id="windWaveFill" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#16a34a" stopOpacity="0.32" />
+                  <stop offset="100%" stopColor="#16a34a" stopOpacity="0.02" />
+                </linearGradient>
+              </defs>
+              {areaD && <path d={areaD} fill="url(#windWaveFill)" />}
+              {lineD && (
+                <path
+                  d={lineD}
+                  fill="none"
+                  stroke="#15803d"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              )}
+              {wavePts.map(({ cp, x, y, wind }) => {
+                const isSelected = cp.sequence_number === selectedCheckpointSeq;
+                const { markerFill } = getRiskColors(cp.risks.load_adjusted_risk);
+                return (
+                  <g
+                    key={cp.sequence_number}
+                    role="button"
+                    tabIndex={0}
+                    aria-label={`Inspect checkpoint ${cp.sequence_number}: ${wind.toFixed(1)} mph, ${cp.risks.load_adjusted_risk}`}
+                    className="cursor-pointer"
+                    onClick={() => onSelectCheckpoint(cp.sequence_number)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        onSelectCheckpoint(cp.sequence_number);
+                      }
+                    }}
+                  >
+                    <title>{`#${cp.sequence_number}: ${wind.toFixed(1)} mph (${cp.risks.load_adjusted_risk})`}</title>
                     <circle
                       cx={x}
                       cy={y}
-                      r={9}
-                      fill="none"
-                      stroke="#161a1f"
-                      strokeWidth="1.5"
-                      opacity="0.7"
+                      r={isSelected ? 4.8 : 3.2}
+                      fill={markerFill}
+                      stroke={isSelected ? "#071710" : "#ffffff"}
+                      strokeWidth={isSelected ? 2 : 1.3}
                     />
-                  )}
-                  <circle
-                    cx={x}
-                    cy={y}
-                    r={isSelected ? 5.2 : 3.8}
-                    fill={markerFill}
-                    stroke="#ffffff"
-                    strokeWidth="1.5"
-                  />
-                </g>
-              );
-            })}
-          </svg>
-        </div>
-      )}
-    </section>
+                  </g>
+                );
+              })}
+            </svg>
+            <div className="text-center text-[10px] text-slate-500">
+              Wind profile across {checkpoints.length} checkpoints (click node to inspect)
+            </div>
+          </div>
+        )}
+      </section>
+    </div>
   );
 }
