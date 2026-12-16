@@ -38,11 +38,12 @@ export function WeatherRouteForm({
       }}
       noValidate
     >
-      <section className="card">
-        <h2 className="card-title">
+      <section className="dock-section">
+        <h2 className="dock-title">
           <span className="inline-flex items-center gap-2">
-            <MapPin size={17} /> Route Endpoints
+            <MapPin size={16} className="dock-title-icon" /> Route Endpoints
           </span>
+          <span className="dock-badge">USA Only</span>
         </h2>
 
         <div className="form-stack">
@@ -51,7 +52,7 @@ export function WeatherRouteForm({
             <input
               id="weather-start-address"
               type="text"
-              placeholder="e.g., 4600 Silver Hill Road, Washington, DC 20233"
+              placeholder="e.g., Salt Lake City, UT"
               value={form.startAddress}
               onChange={(e) => onChange({ startAddress: e.target.value })}
             />
@@ -61,12 +62,12 @@ export function WeatherRouteForm({
           <div className="swap-row">
             <button
               type="button"
-              className="btn btn-ghost"
+              className="swap-btn"
               onClick={onSwapAddresses}
               disabled={isLoading}
               aria-label="Swap origin and destination addresses"
             >
-              <ArrowUpDown size={13} /> Swap
+              <ArrowUpDown size={12} /> Swap
             </button>
           </div>
 
@@ -75,7 +76,7 @@ export function WeatherRouteForm({
             <input
               id="weather-dest-address"
               type="text"
-              placeholder="e.g., 350 Fifth Avenue, New York, NY 10118"
+              placeholder="e.g., Cheyenne, WY"
               value={form.destinationAddress}
               onChange={(e) => onChange({ destinationAddress: e.target.value })}
             />
@@ -86,18 +87,18 @@ export function WeatherRouteForm({
         </div>
       </section>
 
-      <section className="card">
-        <h2 className="card-title">
+      <section className="dock-section">
+        <h2 className="dock-title">
           <span className="inline-flex items-center gap-2">
-            <Truck size={17} /> Dispatch & Truck Load
+            <Truck size={16} className="dock-title-icon" /> Dispatch & Truck Load
           </span>
-          <span className="range-badge">UTC{tzLabel}</span>
+          <span className="dock-badge">UTC{tzLabel}</span>
         </h2>
 
         <div className="form-stack">
           <div className="field-group">
             <label htmlFor="weather-departure-time" className="inline-flex items-center gap-1.5">
-              <CalendarClock size={14} /> Departure Date & Time (Local UTC{tzLabel})
+              <CalendarClock size={14} className="text-sky-400" /> Departure Date & Time (Local UTC{tzLabel})
             </label>
             <input
               id="weather-departure-time"
@@ -112,7 +113,7 @@ export function WeatherRouteForm({
 
           <div className="field-group">
             <label htmlFor="weather-load-weight" className="inline-flex items-center gap-1.5">
-              <Scale size={14} /> Truck Load Weight (lbs)
+              <Scale size={14} className="text-sky-400" /> Truck Load Weight (lbs)
             </label>
             <input
               id="weather-load-weight"
@@ -124,8 +125,8 @@ export function WeatherRouteForm({
               onChange={(e) => onChange({ loadWeightLbs: e.target.value })}
             />
             <span className="field-hint">
-              Wind escalates at <span className="mono font-medium">&gt;30,000 lb</span> (45–54 mph → No Travel) and{" "}
-              <span className="mono font-medium">&gt;40,000 lb</span> (35–44 mph → Severe).
+              Wind rules escalate at <strong className="text-slate-200">&gt;30,000 lb</strong> (45–54 mph → No Travel) and{" "}
+              <strong className="text-slate-200">&gt;40,000 lb</strong> (35–44 mph → Severe).
             </span>
             {errors.loadWeightLbs && <span className="field-error">{errors.loadWeightLbs}</span>}
           </div>

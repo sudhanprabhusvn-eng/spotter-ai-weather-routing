@@ -114,7 +114,7 @@ export function CorridorAnalyticsPanel({
     <section className="card spotter-animate-in" aria-label="Corridor weather analytics">
       <div className="card-title">
         <span className="inline-flex items-center gap-1.5">
-          <Activity size={15} className="text-emerald-800" />
+          <Activity size={15} className="text-sky-700" />
           Corridor Analytics · <span className="mono">{selectedRoute.route_id}</span>
         </span>
         <span className="mono text-[11px] font-medium text-stone-500">
@@ -302,8 +302,8 @@ export function CorridorAnalyticsPanel({
               <path
                 d={chart.pathD}
                 fill="none"
-                stroke="#1b4332"
-                strokeWidth="2.2"
+                stroke="#0284c7"
+                strokeWidth="2.4"
                 strokeLinecap="round"
                 strokeLinejoin="round"
                 className="chart-line-path"

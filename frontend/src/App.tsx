@@ -419,7 +419,43 @@ export function App() {
             isLoading={isLoading}
             onSelectRoute={handleSelectRoute}
             onSelectCheckpoint={setSelectedCheckpointSeq}
+            onSelectPreset={(startAddress, destinationAddress) => {
+              handleFormChange({ startAddress, destinationAddress });
+            }}
           />
+
+          {!result && !isLoading && (
+            <section className="card spotter-animate-in" aria-label="Spotter safety threshold reference">
+              <div className="card-title">
+                <span>Active Fleet Safety & Risk Matrix</span>
+                <span className="mono text-[11px] font-medium text-slate-500">
+                  4-Level Priority: Safe → Severe mi → High mi → Avg Risk → Time
+                </span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs">
+                <div className="kpi-tile">
+                  <div className="kpi-label">Wind Thresholds</div>
+                  <div className="kpi-value mono text-sm">25 · 35 · 45 · 55 mph</div>
+                  <div className="kpi-sub">Mod / High / Severe / No Travel</div>
+                </div>
+                <div className="kpi-tile">
+                  <div className="kpi-label">Rain Intensity</div>
+                  <div className="kpi-value mono text-sm">0.10 · 0.25 · 0.50 · &gt;1.0</div>
+                  <div className="kpi-sub">Inches/hr Open-Meteo hourly rate</div>
+                </div>
+                <div className="kpi-tile">
+                  <div className="kpi-label">Snowfall Rate</div>
+                  <div className="kpi-value mono text-sm">0.5 · 1.0 · 2.0 · &gt;3.0</div>
+                  <div className="kpi-sub">Inches/hr along corridor checkpoints</div>
+                </div>
+                <div className="kpi-tile">
+                  <div className="kpi-label">HGV Load Escalation</div>
+                  <div className="kpi-value mono text-sm">&gt;30k · &gt;40k lb</div>
+                  <div className="kpi-sub">45–54 mph→No Travel · 35–44 mph→Severe</div>
+                </div>
+              </div>
+            </section>
+          )}
 
           {isLoading && !result && (
             <section className="card" aria-label="Loading route evaluation">

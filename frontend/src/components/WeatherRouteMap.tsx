@@ -21,9 +21,15 @@ interface WeatherRouteMapProps {
   isLoading: boolean;
   onSelectRoute: (routeId: string) => void;
   onSelectCheckpoint: (sequenceNumber: number) => void;
+  onSelectPreset?: (startAddress: string, destinationAddress: string) => void;
 }
 
-const SAFE_ROUTE_COLORS = ["#15803d", "#0369a1", "#4338ca"];
+const SAFE_ROUTE_COLORS = ["#0284c7", "#0f766e", "#4f46e5"];
+const QUICK_PRESETS: Array<{ label: string; start: string; dest: string }> = [
+  { label: "Salt Lake City → Cheyenne", start: "Salt Lake City, UT", dest: "Cheyenne, WY" },
+  { label: "Boston → Portland", start: "Boston, MA", dest: "Portland, ME" },
+  { label: "Seattle → Spokane", start: "Seattle, WA", dest: "Spokane, WA" },
+];
 
 function escapeHtml(value: string): string {
   return value
@@ -103,6 +109,7 @@ export function WeatherRouteMap({
   isLoading,
   onSelectRoute,
   onSelectCheckpoint,
+  onSelectPreset,
 }: WeatherRouteMapProps) {
   const [showHeatmap, setShowHeatmap] = useState(true);
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -600,19 +607,36 @@ export function WeatherRouteMap({
         {!isLoading && routes.length === 0 && (
           <div className="map-empty-overlay">
             <div className="map-empty-chip">
-              Enter USA origin, destination, departure time, and load weight to inspect alternative
-              routes, weather checkpoints, and the corridor heatmap.
+              <div>
+                Enter USA origin, destination, departure time, and load weight to inspect alternative
+                routes, weather checkpoints, and the corridor heatmap.
+              </div>
+              {onSelectPreset && (
+                <div className="mt-2 flex flex-wrap items-center justify-center gap-1.5">
+                  <span className="text-[11px] text-slate-400">Quick-fill corridor:</span>
+                  {QUICK_PRESETS.map((preset) => (
+                    <button
+                      key={preset.label}
+                      type="button"
+                      className="preset-chip"
+                      onClick={() => onSelectPreset(preset.start, preset.dest)}
+                    >
+                      {preset.label}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
         )}
         {!isLoading && activeRoute && (
           <div className="map-active-hud" aria-hidden="true">
-            <span className="mono font-semibold text-emerald-300">{activeRoute.route_id}</span>
-            <span className="text-stone-400">|</span>
+            <span className="mono font-semibold text-sky-300">{activeRoute.route_id}</span>
+            <span className="text-slate-500">|</span>
             <span className="mono">{activeRoute.distance_miles.toFixed(1)} mi</span>
-            <span className="text-stone-400">|</span>
+            <span className="text-slate-500">|</span>
             <span className="mono">{formatDuration(activeRoute.duration_minutes)}</span>
-            <span className="text-stone-400">|</span>
+            <span className="text-slate-500">|</span>
             <span>Peak: {activeRoute.risk_summary.overall_risk}</span>
           </div>
         )}

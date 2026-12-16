@@ -23,45 +23,46 @@ export function ForecastSliderBar({
   onReset,
 }: ForecastSliderBarProps) {
   const safeOffset = Math.min(48, Math.max(0, Math.round(offsetHours)));
+  const progressPct = (safeOffset / 48) * 100;
 
   return (
     <section className="card" aria-label="0 to 48 hour forecast slider">
       <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-stone-900">
-            <Clock3 size={15} className="text-stone-600" />
+          <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-900">
+            <Clock3 size={15} className="text-sky-700" />
             Forecast Window Slider (0–48 Hours)
           </span>
           <span
-            className="mono inline-flex items-center rounded border border-stone-300 bg-stone-100 px-2 py-0.5 text-xs font-semibold text-stone-800"
+            className="mono inline-flex items-center rounded border border-sky-200 bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-900"
             data-testid="forecast-offset-badge"
           >
             {formatForecastOffsetLabel(safeOffset)}
           </span>
           {isLoading && (
             <span
-              className="inline-flex items-center gap-1 rounded bg-stone-100 px-2 py-0.5 text-xs font-medium text-stone-700 border border-stone-200"
+              className="inline-flex items-center gap-1 rounded bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700 border border-slate-200"
               role="status"
             >
-              <Loader2 size={12} className="spin" /> Updating forecast...
+              <Loader2 size={12} className="spin text-sky-700" /> Updating forecast...
             </span>
           )}
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
           {effectiveDepartureTime && (
-            <div className="flex flex-wrap items-center gap-2.5 text-xs text-stone-600">
+            <div className="flex flex-wrap items-center gap-2.5 text-xs text-slate-600">
               {requestedDepartureTime && safeOffset > 0 && (
                 <span>
                   Base Departure:{" "}
-                  <strong className="mono text-stone-700">
+                  <strong className="mono text-slate-700">
                     {formatIsoTimestamp(requestedDepartureTime)}
                   </strong>
                 </span>
               )}
               <span>
                 Forecast Target:{" "}
-                <strong className="mono text-stone-900">
+                <strong className="mono text-slate-900">
                   {formatIsoTimestamp(effectiveDepartureTime)}
                 </strong>
               </span>
@@ -94,16 +95,19 @@ export function ForecastSliderBar({
             }
           }}
           className="forecast-range"
+          style={{
+            background: `linear-gradient(to right, #0284c7 0%, #0284c7 ${progressPct}%, #d5dde7 ${progressPct}%, #d5dde7 100%)`,
+          }}
         />
 
         <div
-          className="mono flex items-center justify-between text-[11px] font-medium text-stone-500 select-none"
+          className="mono flex items-center justify-between text-[11px] font-medium text-slate-500 select-none"
           aria-hidden="true"
         >
           {SLIDER_TICKS.map((tick) => (
             <span
               key={tick}
-              className={safeOffset === tick ? "font-bold text-stone-900" : ""}
+              className={safeOffset === tick ? "font-bold text-sky-800" : ""}
             >
               +{tick}h
             </span>
@@ -111,7 +115,7 @@ export function ForecastSliderBar({
         </div>
       </div>
 
-      <p className="mt-1.5 mb-0 text-[11px] text-stone-500">
+      <p className="mt-1.5 mb-0 text-[11px] text-slate-500">
         {hasEvaluatedRoutes
           ? "Shifts forecast lookup within the 0–48h Open-Meteo horizon while preserving your base departure timezone and route geometry."
           : "Select a 0–48 hour departure offset before evaluating routes, or scrub dynamically after routes load."}
