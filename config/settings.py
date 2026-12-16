@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
+from urllib.parse import parse_qs, unquote, urlparse
 
 from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
@@ -102,13 +103,42 @@ TEMPLATES = [
 WSGI_APPLICATION = "config.wsgi.application"
 ASGI_APPLICATION = "config.asgi.application"
 
-# PostgreSQL Database
+# PostgreSQL Database (supports DATABASE_URL or split DB_* variables, plus Neon TLS)
+DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
 DB_ENGINE = os.getenv("DB_ENGINE", "django.db.backends.postgresql")
 DB_NAME = os.getenv("DB_NAME", "spotter_weather_routing")
 DB_USER = os.getenv("DB_USER", "postgres")
 DB_PASSWORD = os.getenv("DB_PASSWORD", "")
 DB_HOST = os.getenv("DB_HOST", "localhost")
 DB_PORT = os.getenv("DB_PORT", "5432")
+DB_SSLMODE = os.getenv("DB_SSLMODE", "").strip()
+DB_CONNECT_TIMEOUT = int(os.getenv("DB_CONNECT_TIMEOUT", "15"))
+
+if DATABASE_URL:
+    _parsed_db = urlparse(DATABASE_URL)
+    _db_query = parse_qs(_parsed_db.query)
+    if _parsed_db.path.lstrip("/"):
+        DB_NAME = unquote(_parsed_db.path.lstrip("/"))
+    if _parsed_db.username is not None:
+        DB_USER = unquote(_parsed_db.username)
+    if _parsed_db.password is not None:
+        DB_PASSWORD = unquote(_parsed_db.password)
+    if _parsed_db.hostname:
+        DB_HOST = _parsed_db.hostname
+    if _parsed_db.port:
+        DB_PORT = str(_parsed_db.port)
+    if not DB_SSLMODE and _db_query.get("sslmode"):
+        DB_SSLMODE = _db_query["sslmode"][0].strip()
+
+_db_options: dict[str, object] = {"connect_timeout": DB_CONNECT_TIMEOUT}
+if DB_SSLMODE:
+    _db_options["sslmode"] = DB_SSLMODE
+elif DB_HOST.lower().endswith(".neon.tech"):
+    _db_options["sslmode"] = "require"
+if DATABASE_URL and _db_query.get("channel_binding"):
+    _channel_binding = _db_query["channel_binding"][0].strip()
+    if _channel_binding:
+        _db_options["channel_binding"] = _channel_binding
 
 DATABASES = {
     "default": {
@@ -119,7 +149,8 @@ DATABASES = {
         "HOST": DB_HOST,
         "PORT": DB_PORT,
         "CONN_MAX_AGE": int(os.getenv("DB_CONN_MAX_AGE", "60")),
-        "OPTIONS": {"connect_timeout": 5},
+        "CONN_HEALTH_CHECKS": True,
+        "OPTIONS": _db_options,
     }
 }
 
