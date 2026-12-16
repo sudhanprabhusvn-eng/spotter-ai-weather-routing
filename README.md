@@ -107,24 +107,29 @@ npm run build
 
 ## Production Deployment Notes
 
-1. Set production environment variables:
+The application is prepared for production deployment using Gunicorn, WhiteNoise static asset serving, and PostgreSQL (no live cloud hosting environment is provisioned yet).
+
+1. **Required Environment Variables (use secure placeholders, never commit `.env`):**
    - `DJANGO_DEBUG=False`
-   - `DJANGO_SECRET_KEY=<strong-random-secret>`
-   - `DJANGO_ALLOWED_HOSTS=<your-domain>`
-   - `DJANGO_SECURE_SSL_REDIRECT=True` (behind HTTPS proxy; `SECURE_PROXY_SSL_HEADER` is enabled when `DJANGO_DEBUG=False`)
-   - `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST`, `DB_PORT` (PostgreSQL)
-   - `ORS_API_KEY=<openrouteservice-key>`
-   - `CORS_ALLOWED_ORIGINS=<frontend-origin>` *(if hosting the frontend separately)*
-2. Build static assets and apply migrations:
-   ```powershell
+   - `DJANGO_SECRET_KEY=<generate-strong-50+-char-random-secret>`
+   - `DJANGO_ALLOWED_HOSTS=<comma-separated-production-domains>`
+   - Database variables: `DB_ENGINE=django.db.backends.postgresql`, `DB_NAME=<db-name>`, `DB_USER=<db-user>`, `DB_PASSWORD=<strong-db-password>`, `DB_HOST=<db-host>`, `DB_PORT=5432`
+   - `ORS_API_KEY=<openrouteservice-api-key>`
+   - `CORS_ALLOWED_ORIGINS=<https://your-frontend-domain>` *(required only when the React frontend and Django backend are hosted on separate origins)*
+2. **HTTPS & Reverse-Proxy Configuration:**
+   - `DJANGO_SECURE_SSL_REDIRECT=True` enforces HTTPS redirects when `DJANGO_DEBUG=False`, alongside secure `SESSION_COOKIE_SECURE`, `CSRF_COOKIE_SECURE`, `X_FRAME_OPTIONS="DENY"`, and `SECURE_HSTS_SECONDS=31536000`.
+   - Set `DJANGO_TRUST_X_FORWARDED_PROTO=True` **only** when running behind a trusted TLS-terminating reverse proxy (e.g., Nginx, Render, Railway, Cloudflare) that strips and overwrites client-supplied `X-Forwarded-Proto` headers. Leave unset/false on untrusted direct deployments.
+3. **Frontend Build, Database Migrations & Static Collection:**
+   ```bash
    cd frontend
    npm ci
    npm run build
    cd ..
-   .\.venv\Scripts\python.exe manage.py migrate
-   .\.venv\Scripts\python.exe manage.py collectstatic --noinput
+   python manage.py migrate
+   python manage.py collectstatic --noinput
    ```
-3. Run Django WSGI server (serves both `/api/v1/*` and built `frontend/dist/` via WhiteNoise + SPA fallback):
+4. **Gunicorn WSGI Startup:**
+   Serves `/api/v1/*` endpoints and built `frontend/dist/` assets via WhiteNoise + SPA fallback:
    ```bash
    gunicorn config.wsgi:application --bind 0.0.0.0:8000
    ```
