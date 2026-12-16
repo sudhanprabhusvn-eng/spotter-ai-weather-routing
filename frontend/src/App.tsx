@@ -14,6 +14,7 @@ import {
   setConfiguredApiBaseUrl,
 } from "./api/client";
 import { CheckpointDetailsPanel } from "./components/CheckpointDetailsPanel";
+import { CorridorAnalyticsPanel } from "./components/CorridorAnalyticsPanel";
 import { ForecastSliderBar } from "./components/ForecastSliderBar";
 import { RouteComparisonPanel } from "./components/RouteComparisonPanel";
 import { WeatherRouteForm } from "./components/WeatherRouteForm";
@@ -324,7 +325,12 @@ export function App() {
             onClick={() => void refreshHealth()}
             title="Click to re-check backend API health"
           >
-            {healthState === "healthy" && <CheckCircle2 size={14} />}
+            {healthState === "healthy" && (
+              <>
+                <span className="health-dot" aria-hidden="true" />
+                <CheckCircle2 size={14} />
+              </>
+            )}
             {healthState === "unhealthy" && <WifiOff size={14} />}
             {healthState === "healthy"
               ? "API Connected"
@@ -433,6 +439,15 @@ export function App() {
               result={result}
               selectedRouteId={selectedRoute?.route_id ?? null}
               onSelectRoute={handleSelectRoute}
+            />
+          )}
+
+          {result && selectedRoute && (
+            <CorridorAnalyticsPanel
+              result={result}
+              selectedRoute={selectedRoute}
+              selectedCheckpointSeq={selectedCheckpointSeq}
+              onSelectCheckpoint={setSelectedCheckpointSeq}
             />
           )}
 

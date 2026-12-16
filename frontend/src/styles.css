@@ -161,6 +161,15 @@ body {
   color: #dcfce7;
 }
 
+.health-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: #22c55e;
+  box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.65);
+  animation: spotter-pulse 2.2s ease-out infinite;
+}
+
 .health-pill.unhealthy {
   background: rgba(220, 38, 38, 0.18);
   border-color: rgba(248, 113, 113, 0.4);
@@ -622,6 +631,130 @@ button:focus-visible,
   color: var(--spotter-text-muted);
   text-align: center;
   max-width: 560px;
+}
+
+.map-active-hud {
+  position: absolute;
+  left: 0.75rem;
+  bottom: 0.75rem;
+  z-index: 440;
+  pointer-events: none;
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.42rem 0.72rem;
+  border-radius: var(--spotter-radius-sm);
+  background: rgba(22, 26, 31, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #f9fafb;
+  font-size: 0.74rem;
+  box-shadow: var(--spotter-shadow-md);
+  backdrop-filter: blur(4px);
+}
+
+/* Real Corridor Analytics KPIs & Exposure Bar */
+.kpi-tile {
+  border-radius: var(--spotter-radius-sm);
+  border: 1px solid var(--spotter-border);
+  background: var(--spotter-surface-subtle);
+  padding: 0.65rem 0.75rem;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.kpi-tile:hover {
+  border-color: var(--spotter-border-strong);
+  background: #ffffff;
+}
+
+.kpi-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.69rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--spotter-text-subtle);
+}
+
+.kpi-value {
+  margin-top: 0.25rem;
+  font-size: 1.04rem;
+  font-weight: 700;
+  color: var(--spotter-text);
+  line-height: 1.25;
+}
+
+.kpi-sub {
+  margin-top: 0.18rem;
+  font-size: 0.72rem;
+  color: var(--spotter-text-muted);
+}
+
+.exposure-track {
+  display: flex;
+  width: 100%;
+  height: 10px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: #e5e7eb;
+  border: 1px solid rgba(17, 24, 39, 0.08);
+}
+
+.exposure-segment {
+  height: 100%;
+  transition: width 360ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.chart-node circle {
+  transition: r 140ms ease, stroke-width 140ms ease;
+}
+
+.chart-line-path {
+  transition: d 240ms ease;
+}
+
+/* Purposeful Motion */
+.spotter-animate-in {
+  animation: spotter-fade-up 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes spotter-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes spotter-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.65);
+  }
+  70% {
+    box-shadow: 0 0 0 6px rgba(34, 197, 94, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(34, 197, 94, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spotter-animate-in,
+  .health-dot,
+  .skeleton-line,
+  .spin {
+    animation: none;
+  }
+  .exposure-segment,
+  .btn,
+  .route-row-card {
+    transition: none;
+  }
 }
 
 /* Route Comparison Matrix */

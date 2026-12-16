@@ -16,7 +16,7 @@ export function RouteComparisonPanel({
   const { recommendation, routing, routes } = result;
 
   return (
-    <section className="card" aria-label="Route risk comparison">
+    <section className="card spotter-animate-in" aria-label="Route risk comparison">
       <div className="card-title">
         <span>Route Comparison & Recommendation ({routes.length} returned)</span>
         <span className="mono text-[11px] font-medium normal-case tracking-normal text-stone-500">

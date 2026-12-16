@@ -598,6 +598,13 @@ describe("Spotter Weather-Aware Truck Routing App", () => {
     expect(within(screen.getByLabelText("Selected checkpoint details")).getByText("31.2 mph")).toBeInTheDocument();
     expect(within(screen.getByLabelText("Selected checkpoint details")).queryByText("5.5 mph")).not.toBeInTheDocument();
 
+    // Real-data Corridor Analytics panel renders telemetry and interactive chart node selects checkpoint
+    const analytics = screen.getByLabelText("Corridor weather analytics");
+    expect(within(analytics).getByText("Safe Corridor Share")).toBeInTheDocument();
+    expect(within(analytics).getByText("31.2 mph")).toBeInTheDocument();
+    fireEvent.click(within(analytics).getByRole("button", { name: /Inspect checkpoint 2/i }));
+    expect(within(screen.getByLabelText("Selected checkpoint details")).getByText("Checkpoint #2")).toBeInTheDocument();
+
     fetchMock.mockRestore();
   });
 });

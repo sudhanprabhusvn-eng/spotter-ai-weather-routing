@@ -128,7 +128,7 @@ export function CheckpointDetailsPanel({
     null;
 
   return (
-    <section className="card" aria-label="Route weather checkpoints">
+    <section className="card spotter-animate-in" aria-label="Route weather checkpoints">
       <div className="card-title">
         <span>
           Checkpoints for <span className="mono">{route.route_id}</span> ({route.checkpoints.length})

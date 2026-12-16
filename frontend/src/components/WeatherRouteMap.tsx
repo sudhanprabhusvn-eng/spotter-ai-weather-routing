@@ -7,6 +7,7 @@ import type {
 } from "../types/api";
 import {
   buildCorridorHeatmapData,
+  formatDuration,
   formatIsoTimestamp,
   getRiskColors,
 } from "../utils/weather";
@@ -602,6 +603,17 @@ export function WeatherRouteMap({
               Enter USA origin, destination, departure time, and load weight to inspect alternative
               routes, weather checkpoints, and the corridor heatmap.
             </div>
+          </div>
+        )}
+        {!isLoading && activeRoute && (
+          <div className="map-active-hud" aria-hidden="true">
+            <span className="mono font-semibold text-emerald-300">{activeRoute.route_id}</span>
+            <span className="text-stone-400">|</span>
+            <span className="mono">{activeRoute.distance_miles.toFixed(1)} mi</span>
+            <span className="text-stone-400">|</span>
+            <span className="mono">{formatDuration(activeRoute.duration_minutes)}</span>
+            <span className="text-stone-400">|</span>
+            <span>Peak: {activeRoute.risk_summary.overall_risk}</span>
           </div>
         )}
         {!isLoading && routes.length > 0 && showHeatmap && !heatmapData.hasSufficientData && (
