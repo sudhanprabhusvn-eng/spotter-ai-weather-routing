@@ -11,7 +11,7 @@ from typing import Any
 
 import httpx
 from django.conf import settings
-from django.db import IntegrityError, transaction
+from django.db import transaction
 from django.utils import timezone
 from tenacity import retry, retry_if_exception_type, stop_after_attempt, wait_exponential
 
@@ -243,19 +243,18 @@ class OpenMeteoWeatherClient:
             else:
                 misses.append(c)
 
-        for start in range(0, len(misses), MAX_OPEN_METEO_BATCH_SIZE):
-            batch = misses[start : start + MAX_OPEN_METEO_BATCH_SIZE]
-            items = self._request_batch(batch)
-            for coord, raw_item in zip(batch, items, strict=True):
-                series, units = self._parse_location_payload(raw_item)
-                self._save_cache(
-                    cache_key=key_by_coord[coord],
-                    lat=coord[0],
-                    lon=coord[1],
-                    series=series,
-                    units=units,
-                )
-                results[coord] = (series, units, False)
+        pending_cache: list[tuple[str, float, float, list[HourlyWeatherPoint], dict[str, str]]] = []
+        if misses:
+            with httpx.Client(timeout=self.timeout, transport=self.transport) as http_client:
+                for start in range(0, len(misses), MAX_OPEN_METEO_BATCH_SIZE):
+                    batch = misses[start : start + MAX_OPEN_METEO_BATCH_SIZE]
+                    items = self._request_batch(batch, client=http_client)
+                    for coord, raw_item in zip(batch, items, strict=True):
+                        series, units = self._parse_location_payload(raw_item)
+                        pending_cache.append((key_by_coord[coord], coord[0], coord[1], series, units))
+                        results[coord] = (series, units, False)
+
+            self._save_cache_batch(pending_cache)
 
         return results
 
@@ -264,7 +263,9 @@ class OpenMeteoWeatherClient:
         raw = json.dumps({"lat": lat, "lon": lon, "days": forecast_days, "v": 1}, sort_keys=True)
         return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:48]
 
-    def _request_batch(self, batch: list[tuple[float, float]]) -> list[dict[str, Any]]:
+    def _request_batch(
+        self, batch: list[tuple[float, float]], *, client: httpx.Client | None = None
+    ) -> list[dict[str, Any]]:
         params = {
             "latitude": ",".join(f"{lat:.4f}" for lat, _ in batch),
             "longitude": ",".join(f"{lon:.4f}" for _, lon in batch),
@@ -273,7 +274,7 @@ class OpenMeteoWeatherClient:
             "timezone": "UTC",
         }
         try:
-            body = self._get_with_retry(self.base_url, params=params)
+            body = self._get_with_retry(self.base_url, params=params, client=client)
         except _TransientWeatherError as exc:
             raise WeatherProviderError("Open-Meteo weather service is temporarily unavailable.") from exc
 
@@ -296,10 +297,15 @@ class OpenMeteoWeatherClient:
         wait=wait_exponential(multiplier=0.5, min=0.5, max=2),
         retry=retry_if_exception_type(_TransientWeatherError),
     )
-    def _get_with_retry(self, url: str, *, params: dict[str, str]) -> Any:
+    def _get_with_retry(
+        self, url: str, *, params: dict[str, str], client: httpx.Client | None = None
+    ) -> Any:
         try:
-            with httpx.Client(timeout=self.timeout, transport=self.transport) as client:
+            if client is not None:
                 resp = client.get(url, params=params)
+            else:
+                with httpx.Client(timeout=self.timeout, transport=self.transport) as own_client:
+                    resp = own_client.get(url, params=params)
         except httpx.TimeoutException as exc:
             raise WeatherTimeoutError("Open-Meteo forecast request timed out.") from exc
         except httpx.TransportError as exc:
@@ -389,17 +395,12 @@ class OpenMeteoWeatherClient:
         ]
         return series, {str(k): str(v) for k, v in units.items()}
 
-    def _save_cache(
+    def _build_cache_payload(
         self,
-        *,
-        cache_key: str,
-        lat: float,
-        lon: float,
         series: list[HourlyWeatherPoint],
         units: dict[str, str],
-    ) -> None:
-        expires_at = timezone.now() + timedelta(minutes=self.cache_ttl_minutes)
-        payload = {
+    ) -> dict[str, Any]:
+        return {
             "source_units": units,
             "series": [
                 {
@@ -411,17 +412,52 @@ class OpenMeteoWeatherClient:
                 for pt in series
             ],
         }
-        defaults = {
-            "latitude": lat,
-            "longitude": lon,
-            "forecast_days": self.forecast_days,
-            "hourly_payload": payload,
-            "provider": self.provider_name[:32],
-            "expires_at": expires_at,
-        }
-        try:
-            with transaction.atomic():
-                WeatherForecastCache.objects.update_or_create(cache_key=cache_key, defaults=defaults)
-        except IntegrityError:
-            with transaction.atomic():
-                WeatherForecastCache.objects.filter(cache_key=cache_key).update(**defaults)
+
+    def _save_cache_batch(
+        self,
+        entries: list[tuple[str, float, float, list[HourlyWeatherPoint], dict[str, str]]],
+    ) -> None:
+        if not entries:
+            return
+        now = timezone.now()
+        expires_at = now + timedelta(minutes=self.cache_ttl_minutes)
+        models = [
+            WeatherForecastCache(
+                cache_key=cache_key,
+                latitude=lat,
+                longitude=lon,
+                forecast_days=self.forecast_days,
+                hourly_payload=self._build_cache_payload(series, units),
+                provider=self.provider_name[:32],
+                expires_at=expires_at,
+                created_at=now,
+                updated_at=now,
+            )
+            for cache_key, lat, lon, series, units in entries
+        ]
+        with transaction.atomic():
+            WeatherForecastCache.objects.bulk_create(
+                models,
+                update_conflicts=True,
+                unique_fields=["cache_key"],
+                update_fields=[
+                    "latitude",
+                    "longitude",
+                    "forecast_days",
+                    "hourly_payload",
+                    "provider",
+                    "expires_at",
+                    "updated_at",
+                ],
+            )
+
+    def _save_cache(
+        self,
+        *,
+        cache_key: str,
+        lat: float,
+        lon: float,
+        series: list[HourlyWeatherPoint],
+        units: dict[str, str],
+    ) -> None:
+        self._save_cache_batch([(cache_key, lat, lon, series, units)])

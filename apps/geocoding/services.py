@@ -11,7 +11,7 @@ from datetime import timedelta
 
 import httpx
 from django.conf import settings
-from django.db import IntegrityError, transaction
+from django.db import transaction
 from django.utils import timezone
 from tenacity import retry, retry_if_exception_type, stop_after_attempt, wait_exponential
 
@@ -107,35 +107,42 @@ class EndpointGeocoderService:
             elif raw_q not in misses:
                 misses.append(raw_q)
 
-        # Batch Census geocode any street-like misses first
-        street_misses = [q for q in misses if _looks_like_street_address(q)]
-        if street_misses:
-            batch_hits = self._census_batch_geocode(street_misses)
-            for q, pt in batch_hits.items():
-                norm_q = normalize_address(q)
-                resolved[norm_q] = pt
-                self._save_cache(norm_q, q, pt)
+        pending_cache: list[tuple[str, str, GeocodedPoint]] = []
+        if misses:
+            with httpx.Client(timeout=self.timeout, transport=self.transport) as http_client:
+                # Batch Census geocode any street-like misses first
+                street_misses = [q for q in misses if _looks_like_street_address(q)]
+                if street_misses:
+                    batch_hits = self._census_batch_geocode(street_misses, client=http_client)
+                    for q, pt in batch_hits.items():
+                        norm_q = normalize_address(q)
+                        resolved[norm_q] = pt
+                        pending_cache.append((norm_q, q, pt))
 
-        for q in misses:
-            norm_q = normalize_address(q)
-            if norm_q in resolved:
-                continue
-            pt = self._geocode_single(q)
-            resolved[norm_q] = pt
-            self._save_cache(norm_q, q, pt)
+                for q in misses:
+                    norm_q = normalize_address(q)
+                    if norm_q in resolved:
+                        continue
+                    pt = self._geocode_single(q, client=http_client)
+                    resolved[norm_q] = pt
+                    pending_cache.append((norm_q, q, pt))
+
+            self._save_cache_batch(pending_cache)
 
         return resolved[norm_map[0]], resolved[norm_map[1]]
 
-    def _geocode_single(self, address: str) -> GeocodedPoint:
+    def _geocode_single(
+        self, address: str, *, client: httpx.Client | None = None
+    ) -> GeocodedPoint:
         if _looks_like_street_address(address):
-            pt = self._census_single_line_geocode(address)
+            pt = self._census_single_line_geocode(address, client=client)
             if pt is not None:
                 return pt
-        pt_nom = self._nominatim_us_geocode(address)
+        pt_nom = self._nominatim_us_geocode(address, client=client)
         if pt_nom is not None:
             return pt_nom
         if not _looks_like_street_address(address):
-            pt_census = self._census_single_line_geocode(address)
+            pt_census = self._census_single_line_geocode(address, client=client)
             if pt_census is not None:
                 return pt_census
         raise InvalidLocationError(f"Unable to resolve US location: {address!r}.")
@@ -146,15 +153,24 @@ class EndpointGeocoderService:
         wait=wait_exponential(multiplier=0.5, min=0.5, max=2),
         retry=retry_if_exception_type(_TransientGeocodeError),
     )
-    def _post_census_batch(self, csv_text: str) -> str:
+    def _post_census_batch(
+        self, csv_text: str, *, client: httpx.Client | None = None
+    ) -> str:
         url = f"{self.census_base_url}/locations/addressbatch"
         try:
-            with httpx.Client(timeout=self.timeout, transport=self.transport) as client:
+            if client is not None:
                 resp = client.post(
                     url,
                     data={"benchmark": self.benchmark},
                     files={"addressFile": ("batch.csv", csv_text.encode("utf-8"), "text/csv")},
                 )
+            else:
+                with httpx.Client(timeout=self.timeout, transport=self.transport) as own_client:
+                    resp = own_client.post(
+                        url,
+                        data={"benchmark": self.benchmark},
+                        files={"addressFile": ("batch.csv", csv_text.encode("utf-8"), "text/csv")},
+                    )
         except httpx.TimeoutException as exc:
             raise GeocodingError("US Census geocoding request timed out.") from exc
         except httpx.TransportError as exc:
@@ -168,13 +184,15 @@ class EndpointGeocoderService:
             raise GeocodingError(f"US Census geocoder rejected request (HTTP {resp.status_code}).")
         return resp.text
 
-    def _census_batch_geocode(self, queries: list[str]) -> dict[str, GeocodedPoint]:
+    def _census_batch_geocode(
+        self, queries: list[str], *, client: httpx.Client | None = None
+    ) -> dict[str, GeocodedPoint]:
         buf = io.StringIO()
         writer = csv.writer(buf)
         for idx, q in enumerate(queries):
             writer.writerow([str(idx), q, "", "", ""])
         try:
-            raw_csv = self._post_census_batch(buf.getvalue())
+            raw_csv = self._post_census_batch(buf.getvalue(), client=client)
         except _TransientGeocodeError as exc:
             raise GeocodingError("US Census geocoder is temporarily unavailable.") from exc
 
@@ -213,10 +231,20 @@ class EndpointGeocoderService:
         wait=wait_exponential(multiplier=0.5, min=0.5, max=2),
         retry=retry_if_exception_type(_TransientGeocodeError),
     )
-    def _get_json(self, url: str, *, params: dict[str, str], headers: dict[str, str] | None = None) -> object:
+    def _get_json(
+        self,
+        url: str,
+        *,
+        params: dict[str, str],
+        headers: dict[str, str] | None = None,
+        client: httpx.Client | None = None,
+    ) -> object:
         try:
-            with httpx.Client(timeout=self.timeout, transport=self.transport) as client:
+            if client is not None:
                 resp = client.get(url, params=params, headers=headers)
+            else:
+                with httpx.Client(timeout=self.timeout, transport=self.transport) as own_client:
+                    resp = own_client.get(url, params=params, headers=headers)
         except httpx.TimeoutException as exc:
             raise GeocodingError("Geocoding service request timed out.") from exc
         except httpx.TransportError as exc:
@@ -233,12 +261,15 @@ class EndpointGeocoderService:
         except ValueError as exc:
             raise GeocodingError("Geocoder returned invalid JSON.") from exc
 
-    def _census_single_line_geocode(self, address: str) -> GeocodedPoint | None:
+    def _census_single_line_geocode(
+        self, address: str, *, client: httpx.Client | None = None
+    ) -> GeocodedPoint | None:
         url = f"{self.census_base_url}/locations/onelineaddress"
         try:
             body = self._get_json(
                 url,
                 params={"address": address, "benchmark": self.benchmark, "format": "json"},
+                client=client,
             )
         except _TransientGeocodeError as exc:
             raise GeocodingError("US Census geocoder is temporarily unavailable.") from exc
@@ -261,13 +292,16 @@ class EndpointGeocoderService:
             cached=False,
         )
 
-    def _nominatim_us_geocode(self, address: str) -> GeocodedPoint | None:
+    def _nominatim_us_geocode(
+        self, address: str, *, client: httpx.Client | None = None
+    ) -> GeocodedPoint | None:
         url = f"{self.nominatim_base_url}/search"
         try:
             body = self._get_json(
                 url,
                 params={"q": address, "countrycodes": "us", "format": "jsonv2", "limit": "2"},
                 headers={"User-Agent": settings.OSM_USER_AGENT},
+                client=client,
             )
         except _TransientGeocodeError as exc:
             raise GeocodingError("Nominatim geocoding service is temporarily unavailable.") from exc
@@ -285,19 +319,41 @@ class EndpointGeocoderService:
         )
 
     @staticmethod
+    def _save_cache_batch(entries: list[tuple[str, str, GeocodedPoint]]) -> None:
+        if not entries:
+            return
+        now = timezone.now()
+        expires_at = now + timedelta(days=GEOCODE_CACHE_TTL_DAYS)
+        models = [
+            GeocodeCache(
+                normalized_query=norm_query,
+                raw_query=raw_query[:300],
+                latitude=pt.latitude,
+                longitude=pt.longitude,
+                matched_address=pt.matched_address[:350],
+                provider=pt.provider[:40],
+                expires_at=expires_at,
+                created_at=now,
+                updated_at=now,
+            )
+            for norm_query, raw_query, pt in entries
+        ]
+        with transaction.atomic():
+            GeocodeCache.objects.bulk_create(
+                models,
+                update_conflicts=True,
+                unique_fields=["normalized_query"],
+                update_fields=[
+                    "raw_query",
+                    "latitude",
+                    "longitude",
+                    "matched_address",
+                    "provider",
+                    "expires_at",
+                    "updated_at",
+                ],
+            )
+
+    @staticmethod
     def _save_cache(norm_query: str, raw_query: str, pt: GeocodedPoint) -> None:
-        expires_at = timezone.now() + timedelta(days=GEOCODE_CACHE_TTL_DAYS)
-        defaults = {
-            "raw_query": raw_query[:300],
-            "latitude": pt.latitude,
-            "longitude": pt.longitude,
-            "matched_address": pt.matched_address[:350],
-            "provider": pt.provider[:40],
-            "expires_at": expires_at,
-        }
-        try:
-            with transaction.atomic():
-                GeocodeCache.objects.update_or_create(normalized_query=norm_query, defaults=defaults)
-        except IntegrityError:
-            with transaction.atomic():
-                GeocodeCache.objects.filter(normalized_query=norm_query).update(**defaults)
+        EndpointGeocoderService._save_cache_batch([(norm_query, raw_query, pt)])

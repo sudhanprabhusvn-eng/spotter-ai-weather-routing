@@ -249,3 +249,48 @@ def test_weather_evaluate_api_end_to_end_ranking_and_schema(settings) -> None:
     assert r2["strategy"] == "ors_recommended" and r2["risk_summary"]["severe_miles"] > 0.0
     assert r3["strategy"] == "ors_via_corridor_side_a" and r3["is_safe"] is False
     assert r1["risk_summary"]["score_scale"] == RISK_SCORE_SCALE
+
+
+@pytest.mark.django_db
+@respx.mock
+def test_open_meteo_batch_cache_upsert_inserts_and_updates_conflicts() -> None:
+    from django.utils import timezone
+    from apps.weather.models import WeatherForecastCache
+
+    route_mock = respx.get("https://api.open-meteo.com/v1/forecast").mock(
+        side_effect=[
+            httpx.Response(
+                200,
+                json=[
+                    _hourly_block(wind_kmh=16.0, rain_mm=0.0, snow_cm=0.0),
+                    _hourly_block(wind_kmh=24.0, rain_mm=0.0, snow_cm=0.0),
+                ],
+            ),
+            httpx.Response(
+                200,
+                json=[
+                    _hourly_block(wind_kmh=32.0, rain_mm=0.0, snow_cm=0.0),
+                    _hourly_block(wind_kmh=40.0, rain_mm=0.0, snow_cm=0.0),
+                ],
+            ),
+        ]
+    )
+
+    client = OpenMeteoWeatherClient(cache_ttl_minutes=30)
+    pts = [(40.71, -74.01), (42.36, -71.06)]
+    first = client.fetch_hourly_series_for_points(pts)
+    assert route_mock.call_count == 1
+    assert first[(40.71, -74.01)][2] is False
+    assert WeatherForecastCache.objects.count() == 2
+
+    # Second read within TTL hits cache without calling Open-Meteo
+    cached_hit = client.fetch_hourly_series_for_points(pts)
+    assert route_mock.call_count == 1
+    assert cached_hit[(40.71, -74.01)][2] is True
+
+    # Expire entries and verify batch upsert updates existing rows cleanly on conflict
+    WeatherForecastCache.objects.all().update(expires_at=timezone.now() - timedelta(minutes=1))
+    refreshed = client.fetch_hourly_series_for_points(pts)
+    assert route_mock.call_count == 2
+    assert WeatherForecastCache.objects.count() == 2
+    assert refreshed[(40.71, -74.01)][2] is False

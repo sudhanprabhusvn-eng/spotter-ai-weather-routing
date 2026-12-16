@@ -175,111 +175,116 @@ class OpenRouteServiceProvider:
             origin.latitude, origin.longitude, destination.latitude, destination.longitude
         )
 
-        # 1. Use ORS native alternative_routes when within ~100 km corridor limit
-        if count > 1 and straight_miles <= _ORS_ALTERNATIVE_MAX_STRAIGHT_LINE_MILES:
-            alt_payload = {
-                "coordinates": base_coords,
-                "alternative_routes": {
-                    "target_count": count,
-                    "weight_factor": 1.4,
-                    "share_factor": 0.6,
-                },
-            }
-            try:
-                data = self._post_with_retry(url, json_body=alt_payload, headers=headers)
-                parsed = self._parse_geojson_features(
-                    data,
-                    origin=origin,
-                    destination=destination,
-                    profile=profile,
-                    strategy="ors_alternative_routes",
-                )
-                for route in parsed:
-                    if not _is_duplicate_route(route, accepted):
-                        accepted.append(route)
-            except RoutingProviderError as exc:
-                limitations.append(
-                    f"ORS alternative_routes unavailable for this corridor ({exc.message}); "
-                    "falling back to distinct ORS-calculated route queries."
-                )
-            except _TransientORSError as exc:
-                raise RoutingProviderError(
-                    "OpenRouteService is temporarily unavailable."
-                ) from exc
-        elif count > 1:
-            limitations.append(
-                "ORS public alternative_routes API is capped at 100 km; longer corridors "
-                "use distinct ORS preference, avoidance, and ORS-routed via-waypoint queries."
-            )
-
-        # 2. Query distinct legitimate ORS strategies until `count` unique routes exist
-        if len(accepted) < count:
-            strategy_requests: list[tuple[str, dict[str, Any]]] = []
-            if not accepted:
-                strategy_requests.append(
-                    ("ors_recommended", {"coordinates": base_coords, "preference": "recommended"})
-                )
-            if count > 1:
-                strategy_requests.append(
-                    ("ors_shortest", {"coordinates": base_coords, "preference": "shortest"})
-                )
-                for via_label, via_coord in _compute_lateral_via_waypoints(origin, destination):
-                    strategy_requests.append(
-                        (
-                            via_label,
-                            {
-                                "coordinates": [
-                                    [origin.longitude, origin.latitude],
-                                    [via_coord.longitude, via_coord.latitude],
-                                    [destination.longitude, destination.latitude],
-                                ],
-                                "preference": "recommended",
-                            },
-                        )
-                    )
-                strategy_requests.append(
-                    (
-                        "ors_avoid_tollways",
-                        {
-                            "coordinates": base_coords,
-                            "preference": "recommended",
-                            "options": {"avoid_features": ["tollways"]},
-                        },
-                    )
-                )
-
-            for strategy_name, payload in strategy_requests:
-                if len(accepted) >= count:
-                    break
+        with httpx.Client(timeout=self.timeout, transport=self.transport) as http_client:
+            # 1. Use ORS native alternative_routes when within ~100 km corridor limit
+            if count > 1 and straight_miles <= _ORS_ALTERNATIVE_MAX_STRAIGHT_LINE_MILES:
+                alt_payload = {
+                    "coordinates": base_coords,
+                    "alternative_routes": {
+                        "target_count": count,
+                        "weight_factor": 1.4,
+                        "share_factor": 0.6,
+                    },
+                }
                 try:
-                    data = self._post_with_retry(url, json_body=payload, headers=headers)
+                    data = self._post_with_retry(
+                        url, json_body=alt_payload, headers=headers, client=http_client
+                    )
                     parsed = self._parse_geojson_features(
                         data,
                         origin=origin,
                         destination=destination,
                         profile=profile,
-                        strategy=strategy_name,
+                        strategy="ors_alternative_routes",
                     )
-                except (NoRouteFoundError, RoutingProviderError, RoutingTimeoutError, RateLimitError) as exc:
-                    if not accepted:
-                        raise
-                    limitations.append(f"Alternative query '{strategy_name}' skipped: {exc.message}")
-                    if isinstance(exc, RateLimitError):
-                        break
-                    continue
+                    for route in parsed:
+                        if not _is_duplicate_route(route, accepted):
+                            accepted.append(route)
+                except RoutingProviderError as exc:
+                    limitations.append(
+                        f"ORS alternative_routes unavailable for this corridor ({exc.message}); "
+                        "falling back to distinct ORS-calculated route queries."
+                    )
                 except _TransientORSError as exc:
-                    if not accepted:
-                        raise RoutingProviderError(
-                            "OpenRouteService is temporarily unavailable."
-                        ) from exc
-                    limitations.append(f"Alternative query '{strategy_name}' encountered transient error.")
-                    break
+                    raise RoutingProviderError(
+                        "OpenRouteService is temporarily unavailable."
+                    ) from exc
+            elif count > 1:
+                limitations.append(
+                    "ORS public alternative_routes API is capped at 100 km; longer corridors "
+                    "use distinct ORS preference, avoidance, and ORS-routed via-waypoint queries."
+                )
 
-                for route in parsed:
-                    if not _is_duplicate_route(route, accepted):
-                        accepted.append(route)
-                        if len(accepted) >= count:
+            # 2. Query distinct legitimate ORS strategies until `count` unique routes exist
+            if len(accepted) < count:
+                strategy_requests: list[tuple[str, dict[str, Any]]] = []
+                if not accepted:
+                    strategy_requests.append(
+                        ("ors_recommended", {"coordinates": base_coords, "preference": "recommended"})
+                    )
+                if count > 1:
+                    strategy_requests.append(
+                        ("ors_shortest", {"coordinates": base_coords, "preference": "shortest"})
+                    )
+                    for via_label, via_coord in _compute_lateral_via_waypoints(origin, destination):
+                        strategy_requests.append(
+                            (
+                                via_label,
+                                {
+                                    "coordinates": [
+                                        [origin.longitude, origin.latitude],
+                                        [via_coord.longitude, via_coord.latitude],
+                                        [destination.longitude, destination.latitude],
+                                    ],
+                                    "preference": "recommended",
+                                },
+                            )
+                        )
+                    strategy_requests.append(
+                        (
+                            "ors_avoid_tollways",
+                            {
+                                "coordinates": base_coords,
+                                "preference": "recommended",
+                                "options": {"avoid_features": ["tollways"]},
+                            },
+                        )
+                    )
+
+                for strategy_name, payload in strategy_requests:
+                    if len(accepted) >= count:
+                        break
+                    try:
+                        data = self._post_with_retry(
+                            url, json_body=payload, headers=headers, client=http_client
+                        )
+                        parsed = self._parse_geojson_features(
+                            data,
+                            origin=origin,
+                            destination=destination,
+                            profile=profile,
+                            strategy=strategy_name,
+                        )
+                    except (NoRouteFoundError, RoutingProviderError, RoutingTimeoutError, RateLimitError) as exc:
+                        if not accepted:
+                            raise
+                        limitations.append(f"Alternative query '{strategy_name}' skipped: {exc.message}")
+                        if isinstance(exc, RateLimitError):
                             break
+                        continue
+                    except _TransientORSError as exc:
+                        if not accepted:
+                            raise RoutingProviderError(
+                                "OpenRouteService is temporarily unavailable."
+                            ) from exc
+                        limitations.append(f"Alternative query '{strategy_name}' encountered transient error.")
+                        break
+
+                    for route in parsed:
+                        if not _is_duplicate_route(route, accepted):
+                            accepted.append(route)
+                            if len(accepted) >= count:
+                                break
 
         if not accepted:
             raise NoRouteFoundError("OpenRouteService returned no route between locations.")
@@ -344,10 +349,14 @@ class OpenRouteServiceProvider:
         *,
         json_body: dict[str, Any],
         headers: dict[str, str],
+        client: httpx.Client | None = None,
     ) -> dict[str, Any]:
         try:
-            with httpx.Client(timeout=self.timeout, transport=self.transport) as client:
+            if client is not None:
                 resp = client.post(url, json=json_body, headers=headers)
+            else:
+                with httpx.Client(timeout=self.timeout, transport=self.transport) as own_client:
+                    resp = own_client.post(url, json=json_body, headers=headers)
         except httpx.TimeoutException as exc:
             raise RoutingTimeoutError("OpenRouteService routing request timed out.") from exc
         except httpx.TransportError as exc:
