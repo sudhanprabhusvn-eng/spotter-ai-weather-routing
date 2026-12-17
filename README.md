@@ -2,6 +2,11 @@
 
 A standalone **React + Vite + Tailwind CSS + Leaflet** and **Django + Django REST Framework + PostgreSQL** web application that recommends safe commercial truck routes using live **OpenRouteService** alternative routing, **US Census / Nominatim** geocoding, **Open-Meteo** hourly forecasts (`0–48` hours), exact wind/rain/snow and truck-load weight rules, and distance-weighted corridor risk scoring.
 
+## Live Deployment
+
+- **Primary URL:** https://spotter-ai-weather-routing.ethiodeploy.app/
+- **Active Mirror (`.xyz`):** https://spotter-ai-weather-routing.ethiodeploy.xyz/ *(active EthioDeploy mirror while `.app` DNS is temporarily unreachable)*
+
 ---
 
 ## Architecture Overview
