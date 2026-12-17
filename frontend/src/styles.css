@@ -104,6 +104,14 @@ body {
   min-width: 0;
 }
 
+@media (min-width: 981px) {
+  .left-rail {
+    position: sticky;
+    top: 0;
+    height: 100vh;
+  }
+}
+
 .rail-brand {
   display: flex;
   align-items: center;
